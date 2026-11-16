@@ -101,6 +101,7 @@ describe("V2 preview upgrade", () => {
         [119, "WorkflowRunSubject"],
         [120, "PeerLinkReachabilityErrors"],
         [121, "AgentFeedbackErrorCode"],
+        [9001, "GerritPendingClones"],
       ]);
       assert.deepStrictEqual(yield* runMigrations(), []);
       assert.deepStrictEqual(yield* sql`SELECT * FROM orchestration_v2_legacy_imports`, imports);
@@ -135,7 +136,9 @@ describe("V2 preview upgrade", () => {
             "53_PullRequestFilesViewed": PullRequestFilesViewed,
             "54_OrchestrationV2": OrchestrationV2,
             ...(withIndexes
-              ? { "55_RemoveRedundantProjectionIndexes": RemoveRedundantProjectionIndexes }
+              ? {
+                  "55_RemoveRedundantProjectionIndexes": RemoveRedundantProjectionIndexes,
+                }
               : {}),
           }),
         });
@@ -245,6 +248,7 @@ describe("V2 preview upgrade", () => {
         [119, "WorkflowRunSubject"],
         [120, "PeerLinkReachabilityErrors"],
         [121, "AgentFeedbackErrorCode"],
+        [9001, "GerritPendingClones"],
       ]);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
