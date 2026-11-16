@@ -10,6 +10,7 @@ import {
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
 } from "@t3tools/shared/databaseMigrationLog";
 import { reconcileV2PreviewMigration } from "./reconcileV2PreviewMigration.ts";
+import { reconcileGerritMigration } from "./reconcileGerritMigration.ts";
 
 import Migration0001 from "./Migrations/001_OrchestrationEvents.ts";
 import Migration0002 from "./Migrations/002_OrchestrationCommandReceipts.ts";
@@ -131,6 +132,10 @@ import Migration0117 from "./Migrations/117_WorkflowMailSender.ts";
 import Migration0118 from "./Migrations/118_WorkflowPools.ts";
 import Migration0119 from "./Migrations/119_WorkflowRunSubject.ts";
 import Migration0120 from "./Migrations/120_PeerLinkReachabilityErrors.ts";
+import Migration9001 from "./Migrations/9001_GerritPendingClones.ts";
+
+// Fork-only ids are 9000-9999 so upstream never reaches them; see takeover/TOOLKIT.md.
+const GERRIT_MIGRATION_ID = 9001;
 
 const migrationEntries = [
   [1, "OrchestrationEvents", Migration0001],
@@ -254,40 +259,29 @@ const migrationEntries = [
   [118, "WorkflowPools", Migration0118],
   [119, "WorkflowRunSubject", Migration0119],
   [120, "PeerLinkReachabilityErrors", Migration0120],
+  [GERRIT_MIGRATION_ID, "GerritPendingClones", Migration9001],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
 
-const makeMigrationLoader = (throughId?: number) =>
-  Migrator.fromRecord(
-    Object.fromEntries(
-      migrationEntries
-        .filter(([id]) => throughId === undefined || id <= throughId)
-        .map(([id, name, migration]) => [`${id}_${name}`, migration]),
-    ),
-  );
-
 const FIRST_V2_MIGRATION_ID = 55;
 
+// Fork-only migrations take ids in 9000-9999 (see docs in the fork toolkit), so upstream ids never reach them.
 export function skippedV2Migrations(
   recorded: ReadonlyArray<{ readonly id: number; readonly name: string }>,
   throughId?: number,
 ): string[] {
-  const latestRecordedId = Math.max(0, ...recorded.map((row) => row.id));
   const recordedNames = new Map(recorded.map((row) => [row.id, row.name]));
   return migrationManifest.flatMap(([id, name]) => {
-    if (
-      id < FIRST_V2_MIGRATION_ID ||
-      id > latestRecordedId ||
-      (throughId !== undefined && id > throughId)
-    )
-      return [];
+    if (id < FIRST_V2_MIGRATION_ID || (throughId !== undefined && id > throughId)) return [];
     const recordedName = recordedNames.get(id);
-    return recordedName === name ? [] : [`${id}_${name} (recorded: ${recordedName ?? "nothing"})`];
+    return recordedName === undefined || recordedName === name
+      ? []
+      : [`${id}_${name} (recorded: ${recordedName})`];
   });
 }
 
-// Migrators skip ids up to the highest recorded; reject collisions that would skip V2 schema.
+// A recorded id under a different name is a different migration, so the database is not safe to run on.
 const assertV2MigrationsCanRun = Effect.fn("assertV2MigrationsCanRun")(function* (
   throughId?: number,
 ) {
@@ -300,38 +294,34 @@ const assertV2MigrationsCanRun = Effect.fn("assertV2MigrationsCanRun")(function*
     readonly migration_id: number;
     readonly name: string;
   }>`SELECT migration_id, name FROM effect_sql_migrations`;
-  const skipped = skippedV2Migrations(
+  const conflicts = skippedV2Migrations(
     recorded.map((row) => ({ id: row.migration_id, name: row.name })),
     throughId,
   );
-  const latestRecordedId = Math.max(0, ...recorded.map((row) => row.migration_id));
-  if (skipped.length === 0) return;
+  if (conflicts.length === 0) return;
   return yield* new Migrator.MigrationError({
     kind: "BadState",
-    message: `This database's migration history would skip required schema migrations: ${skipped.join(", ")}. The migrator skips every id up to the highest recorded id (${latestRecordedId}), regardless of name. It was probably written by a different build. Start the build that wrote it, or report this migration history so an upgrade path can be added.`,
+    message: `This database's migration history records different migrations under ids this build uses: ${conflicts.join(", ")}. It was probably written by a different build. Start the build that wrote it, or report this migration history so an upgrade path can be added.`,
   });
 });
 
-const latestMigrationId = Math.max(...migrationEntries.map(([id]) => id));
-
-// Mirrors the Migrator, which runs only ids above the highest recorded, plus the V2-preview reconciliation.
+// Pending means "not recorded", so an unrecorded id below the highest recorded one still runs.
 export const hasPendingMigrations = Effect.fn("hasPendingMigrations")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const tables = yield* sql`
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
   `;
   if (tables.length === 0) return true;
-  const rows = yield* sql<{ readonly latestId: number | null; readonly previewRows: number }>`
-    SELECT
-      MAX(migration_id) AS latestId,
-      SUM(name = 'OrchestrationV2' AND migration_id IN (53, 54)) AS previewRows
-    FROM effect_sql_migrations
-  `;
-  const row = rows[0];
-  return (row?.latestId ?? 0) < latestMigrationId || (row?.previewRows ?? 0) > 0;
+  const rows = yield* sql<{
+    readonly migration_id: number;
+    readonly name: string;
+  }>`SELECT migration_id, name FROM effect_sql_migrations`;
+  const recorded = new Set(rows.map((row) => row.migration_id));
+  const previewRows = rows.some(
+    (row) => row.name === "OrchestrationV2" && (row.migration_id === 53 || row.migration_id === 54),
+  );
+  return previewRows || migrationEntries.some(([id]) => !recorded.has(id));
 });
-
-const run = Migrator.make({});
 
 export interface RunMigrationsOptions {
   readonly toMigrationInclusive?: number | undefined;
@@ -346,35 +336,48 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   if (hasPending) yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   const includesV2 =
     toMigrationInclusive === undefined || toMigrationInclusive >= FIRST_V2_MIGRATION_ID;
+  if (hasPending) {
+    yield* reconcileGerritMigration(
+      GERRIT_MIGRATION_ID,
+      includesV2 ? assertV2MigrationsCanRun(toMigrationInclusive) : Effect.void,
+      toMigrationInclusive,
+    );
+  }
   // The reconcile takes the write lock; CLI startup must not contend with the server for a no-op.
   const previewMigrations = includesV2 && hasPending ? yield* reconcileV2PreviewMigration() : [];
   if (includesV2) {
     yield* assertV2MigrationsCanRun(toMigrationInclusive);
   }
   const sql = yield* SqlClient.SqlClient;
-  const ledger = yield* sql`
-    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS effect_sql_migrations (
+      migration_id integer PRIMARY KEY NOT NULL,
+      created_at datetime NOT NULL DEFAULT current_timestamp,
+      name VARCHAR(255) NOT NULL
+    )
   `;
-  const [latest] =
-    ledger.length === 0
-      ? []
-      : yield* sql<{
-          readonly id: number | null;
-        }>`SELECT MAX(migration_id) AS id FROM effect_sql_migrations`;
-  const latestRecordedId = latest?.id ?? 0;
-  const pending = migrationEntries.filter(
-    ([id]) =>
-      id > latestRecordedId && (toMigrationInclusive === undefined || id <= toMigrationInclusive),
-  );
+  const recorded = yield* sql<{ readonly migration_id: number }>`
+    SELECT migration_id FROM effect_sql_migrations
+  `;
+  const recordedIds = new Set(recorded.map((row) => row.migration_id));
+  const pending = migrationEntries
+    .filter(
+      ([id]) =>
+        !recordedIds.has(id) && (toMigrationInclusive === undefined || id <= toMigrationInclusive),
+    )
+    .toSorted(([a], [b]) => a - b);
   // One transaction per migration: an index build on a large database can take minutes, and a
   // restart then resumes after the last finished migration instead of rolling all of them back.
   const executedMigrations: Array<readonly [id: number, name: string]> = [...previewMigrations];
   yield* Effect.gen(function* () {
-    for (const [index, [id, name]] of pending.entries()) {
+    for (const [index, [id, name, migration]] of pending.entries()) {
       if (Option.isSome(progress)) {
-        yield* Ref.set(progress.value.current, { current: index + 1, total: pending.length });
+        yield* Ref.set(progress.value.current, {
+          current: index + 1,
+          total: pending.length,
+        });
       }
-      if (latestRecordedId > 0) {
+      if (recordedIds.size > 0) {
         yield* Effect.log(
           `${DATABASE_MIGRATION_PROGRESS_MESSAGE} (${index + 1} of ${pending.length})`,
         ).pipe(
@@ -384,7 +387,23 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
           }),
         );
       }
-      executedMigrations.push(...(yield* run({ loader: makeMigrationLoader(id) })));
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          yield* migration;
+          yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${id}, ${name})`;
+        }).pipe(
+          Effect.mapError((error) =>
+            error instanceof Migrator.MigrationError
+              ? error
+              : new Migrator.MigrationError({
+                  cause: error,
+                  kind: "Failed",
+                  message: `Migration "${id}_${name}" failed`,
+                }),
+          ),
+        ),
+      );
+      executedMigrations.push([id, name]);
     }
   }).pipe(
     Effect.ensuring(Option.isSome(progress) ? Ref.set(progress.value.current, null) : Effect.void),
@@ -394,12 +413,12 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
     ? Effect.logDebug("Database schema is current")
     : Effect.log(DATABASE_MIGRATIONS_FINISHED_MESSAGE).pipe(Effect.annotateLogs({ migrations }));
 
-  const recorded = yield* sql<{
+  const recordedRows = yield* sql<{
     readonly migration_id: number;
     readonly name: string;
   }>`SELECT migration_id, name FROM effect_sql_migrations`;
   const manifestNames = new Map<number, string>(migrationEntries.map(([id, name]) => [id, name]));
-  const divergent = recorded.flatMap((row) => {
+  const divergent = recordedRows.flatMap((row) => {
     const expected = manifestNames.get(row.migration_id);
     if (expected === undefined) {
       return [`${row.migration_id}:${row.name} (unknown to this build)`];

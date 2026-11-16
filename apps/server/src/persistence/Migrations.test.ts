@@ -4,18 +4,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as Ref from "effect/Ref";
-import * as Logger from "effect/Logger";
-import * as Console from "effect/Console";
-import * as NodeUtil from "node:util";
-import type { DatabaseMigrationProgress as Progress } from "@t3tools/contracts";
-import {
-  databaseMigrationProgress,
-  DATABASE_MIGRATION_PROGRESS_MESSAGE,
-} from "@t3tools/shared/databaseMigrationLog";
-import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 
@@ -24,7 +15,10 @@ const newerMigrationId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
 
 const history = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const rows = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+  const rows = yield* sql<{
+    readonly migration_id: number;
+    readonly name: string;
+  }>`
     SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id
   `;
   return rows.map((row) => [row.migration_id, row.name] as const);
@@ -38,7 +32,149 @@ const v2TableCount = Effect.gen(function* () {
   return rows.length;
 });
 
+// Frozen schema from earlier fork builds that recorded GerritPendingClones at an upstream id.
+const legacyGerritDatabase = (legacyId: number) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* runMigrations({ toMigrationInclusive: legacyId - 1 });
+    yield* sql`CREATE TABLE gerrit_pending_clones (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    destination_path TEXT NOT NULL UNIQUE,
+    installation TEXT NOT NULL,
+    gerrit_project TEXT NOT NULL,
+    uncertain INTEGER NOT NULL DEFAULT 0 CHECK (uncertain IN (0, 1)),
+    snapshot TEXT NOT NULL,
+    gate_operation_id TEXT
+  )`;
+    yield* sql`CREATE TABLE gerrit_pending_clone_attempts (
+    project_id TEXT NOT NULL REFERENCES gerrit_pending_clones(project_id) ON DELETE CASCADE,
+    recovery_path TEXT NOT NULL,
+    PRIMARY KEY (project_id, recovery_path)
+  )`;
+    yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${legacyId}, 'GerritPendingClones')`;
+    yield* sql`INSERT INTO gerrit_pending_clones VALUES ('p', '/p', 'i', 'g', 1, '{"saved":true}', 'gate')`;
+    yield* sql`INSERT INTO gerrit_pending_clone_attempts VALUES ('p', '/recovery')`;
+  });
+
+const temporaryDatabase = Layer.unwrap(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const directory = yield* fs.makeTempDirectoryScoped({
+      prefix: "t3-gerrit-migrations-",
+    });
+    return NodeSqliteClient.layer({
+      filename: path.join(directory, "statev2.sqlite"),
+    });
+  }),
+).pipe(Layer.provide(NodeServices.layer));
+
+const gerritData = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return {
+    clones: yield* sql`SELECT * FROM gerrit_pending_clones`,
+    attempts: yield* sql`SELECT * FROM gerrit_pending_clone_attempts`,
+  };
+});
+
+const schema = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return yield* sql`SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY name`;
+});
+
 describe("runMigrations", () => {
+  it.effect.each([97, 102, 103, 106, 111])(
+    "replays upstream migrations over legacy Gerrit id %s without losing pending clones",
+    (legacyId) =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* legacyGerritDatabase(legacyId);
+        const beforeData = yield* gerritData;
+        const earlierHistory =
+          yield* sql`SELECT * FROM effect_sql_migrations WHERE migration_id < ${legacyId} ORDER BY migration_id`;
+        assert.deepStrictEqual(
+          yield* runMigrations(),
+          migrationManifest.filter(([id]) => id >= legacyId),
+        );
+        assert.deepStrictEqual(yield* history, migrationManifest);
+        assert.deepStrictEqual(yield* gerritData, beforeData);
+        assert.deepStrictEqual(
+          yield* sql`SELECT * FROM effect_sql_migrations WHERE migration_id < ${legacyId} ORDER BY migration_id`,
+          earlierHistory,
+        );
+        const upgradedSchema = yield* schema;
+        const freshSchema = yield* runMigrations().pipe(
+          Effect.andThen(schema),
+          Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" })),
+        );
+        assert.deepStrictEqual(upgradedSchema, freshSchema);
+        yield* sql`PRAGMA query_only = ON`;
+        assert.deepStrictEqual(yield* runMigrations(), []);
+        assert.deepStrictEqual(yield* gerritData, beforeData);
+      }).pipe(Effect.provide(temporaryDatabase)),
+  );
+
+  it.effect("keeps the legacy ledger when an unrelated collision rejects the upgrade", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* legacyGerritDatabase(103);
+      yield* sql`UPDATE effect_sql_migrations SET name = 'Unrelated' WHERE migration_id = 102`;
+      const beforeHistory = yield* history;
+      const beforeSchema = yield* schema;
+      const beforeData = yield* gerritData;
+      const exit = yield* Effect.exit(runMigrations());
+      assert.isTrue(Exit.isFailure(exit));
+      assert.include(String(exit), "102_ThreadItemCounts (recorded: Unrelated)");
+      assert.deepStrictEqual(yield* history, beforeHistory);
+      assert.deepStrictEqual(yield* schema, beforeSchema);
+      assert.deepStrictEqual(yield* gerritData, beforeData);
+    }).pipe(Effect.provide(temporaryDatabase)),
+  );
+
+  it.effect("resumes an upgrade stopped before the current Gerrit migration", () =>
+    Effect.gen(function* () {
+      yield* legacyGerritDatabase(103);
+      const beforeData = yield* gerritData;
+      const beforeHistory = yield* history;
+      assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 102 }), []);
+      assert.deepStrictEqual(yield* history, beforeHistory);
+      assert.deepStrictEqual(
+        yield* runMigrations({ toMigrationInclusive: 120 }),
+        migrationManifest.filter(([id]) => id >= 103 && id <= 120),
+      );
+      assert.deepStrictEqual(yield* gerritData, beforeData);
+      assert.deepStrictEqual(yield* runMigrations(), [[9001, "GerritPendingClones"]]);
+      assert.deepStrictEqual(yield* history, migrationManifest);
+      assert.deepStrictEqual(yield* gerritData, beforeData);
+    }).pipe(Effect.provide(temporaryDatabase)),
+  );
+
+  it.effect("adds pending clone recovery tables", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 120 });
+      assert.deepStrictEqual(yield* runMigrations(), [[9001, "GerritPendingClones"]]);
+      const tables = yield* sql<{ readonly name: string }>`
+        SELECT name FROM sqlite_schema WHERE name IN ('gerrit_pending_clones', 'gerrit_pending_clone_attempts') ORDER BY name
+      `;
+      assert.deepStrictEqual(
+        tables.map((row) => row.name),
+        ["gerrit_pending_clone_attempts", "gerrit_pending_clones"],
+      );
+      yield* sql`INSERT INTO gerrit_pending_clones (project_id, destination_path, installation, gerrit_project, snapshot, gate_operation_id) VALUES ('p', '/p', 'i', 'g', '{}', 'gate')`;
+      yield* sql`INSERT INTO gerrit_pending_clone_attempts (project_id, recovery_path) VALUES ('p', '/recovery')`;
+      assert.deepStrictEqual(yield* runMigrations(), []);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+  it.effect("runs an upstream id that is still unrecorded below a recorded fork id", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 119 });
+      yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9001, 'GerritPendingClones')`;
+      assert.deepStrictEqual(yield* runMigrations(), [[120, "PeerLinkReachabilityErrors"]]);
+      assert.deepStrictEqual(yield* history, migrationManifest);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
   it.effect("refuses to start when another migration took a V2 id", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -58,69 +194,27 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("refuses to start when a later id would skip V2 migrations", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 54 });
-      yield* sql`
+  it.effect(
+    "runs the pending V2 migrations when a later id this build does not know is recorded",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations({ toMigrationInclusive: 54 });
+        yield* sql`
         INSERT INTO effect_sql_migrations (migration_id, name)
         VALUES (${newerMigrationId}, 'FutureMainMigration')
       `;
-      const before = yield* history;
 
-      const exit = yield* Effect.exit(runMigrations());
-
-      assert.isTrue(Exit.isFailure(exit));
-      for (const [id, name] of v2Migrations) {
-        assert.include(String(exit), `${id}_${name} (recorded: nothing)`);
-      }
-      assert.deepStrictEqual(yield* history, before);
-      assert.strictEqual(yield* v2TableCount, 0);
-    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+        assert.deepStrictEqual(yield* runMigrations(), v2Migrations);
+        assert.isTrue((yield* v2TableCount) > 0);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
   it.effect("upgrades a database at exactly 54, then rechecks it without a write lock", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 54 });
-      const current = yield* Ref.make<Progress | null>(null);
-      const steps: Array<Progress | null> = [];
-      const loggedSteps: Array<Progress | null> = [];
-      let output = "";
-      const pretty = Logger.consolePretty({ mode: "tty", colors: false });
-      const logger = Logger.make((options) => {
-        pretty.log(options);
-        if (String(options.message).startsWith(DATABASE_MIGRATION_PROGRESS_MESSAGE)) {
-          steps.push(Ref.getUnsafe(current));
-          loggedSteps.push(databaseMigrationProgress(output.slice(-4_000)));
-        }
-      });
-      assert.deepStrictEqual(
-        yield* runMigrations().pipe(
-          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
-          Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
-          Effect.provideService(Console.Console, {
-            ...globalThis.console,
-            log: (...args) => {
-              output += `${NodeUtil.format(...args)}\n`;
-            },
-          }),
-        ),
-        v2Migrations,
-      );
-      assert.deepStrictEqual(
-        steps,
-        v2Migrations.map((_, index) => ({ current: index + 1, total: v2Migrations.length })),
-      );
-      assert.deepStrictEqual(loggedSteps, steps);
-      assert.isNull(yield* Ref.get(current));
-      assert.deepStrictEqual(
-        yield* runMigrations().pipe(
-          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
-        ),
-        [],
-      );
-      assert.isNull(yield* Ref.get(current));
+      assert.deepStrictEqual(yield* runMigrations(), v2Migrations);
       assert.deepStrictEqual(yield* history, migrationManifest);
       assert.isAbove(yield* v2TableCount, 0);
 
@@ -210,15 +304,9 @@ describe("runMigrations", () => {
       yield* runMigrations({ toMigrationInclusive: 81 });
       yield* sql`CREATE TABLE orchestration_v2_projection_turn_item_counts (thread_id TEXT)`;
 
-      const current = yield* Ref.make<Progress | null>(null);
-      const exit = yield* Effect.exit(
-        runMigrations().pipe(
-          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
-        ),
-      );
+      const exit = yield* Effect.exit(runMigrations());
 
       assert.isTrue(Exit.isFailure(exit));
-      assert.isNull(yield* Ref.get(current));
       assert.deepStrictEqual(
         yield* history,
         migrationManifest.filter(([id]) => id <= 84),

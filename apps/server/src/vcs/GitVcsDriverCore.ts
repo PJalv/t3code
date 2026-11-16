@@ -50,7 +50,13 @@ import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observabil
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 import { removeEmptyDirectory, type RemoveEmptyDirectoryError } from "./removeEmptyDirectory.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
-import { gitConfigEnv, serverGitConfigEnv, unsetInheritedRepositoryEnv } from "./VcsProcess.ts";
+import {
+  gitConfigEnv,
+  gitHttpAuthEnv,
+  serverGitConfigEnv,
+  unsetInheritedRepositoryEnv,
+} from "./VcsProcess.ts";
+import * as GitHttpAuth from "./GitHttpAuth.ts";
 import { makeWorktreeCheckoutCache } from "./worktreeCheckoutCache.ts";
 import { removeLinkedWorktree, WORKTREE_REMOVE_TIMEOUT_MS } from "./worktreeRemoval.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
@@ -1101,6 +1107,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   // Keyed by worktree path: a refresh writes beside the index, so removal stops it first.
   const indexRefreshes = yield* FiberMap.make<string>();
   const automaticFetchInterval = yield* VcsAutomaticFetchInterval;
+  const httpAuth = yield* Effect.serviceOption(GitHttpAuth.GitHttpAuth);
   type StatusFetchState = {
     phase: "queued" | "running" | "claimed";
     claimed: Deferred.Deferred<void>;
@@ -1422,8 +1429,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         };
         const serverEnv = { ...baseEnv, ...serverGitConfigEnv(baseEnv, hostPlatform) };
         const limits = yield* hookLimits(input);
+        const configuredEnv = {
+          ...serverEnv,
+          ...(yield* gitHttpAuthEnv(serverEnv, hostPlatform, httpAuth)),
+        };
         // Git reads these from the environment since 2.31, well before it had configured hooks.
-        const env = { ...serverEnv };
+        const env = { ...configuredEnv };
         for (const name of limits?.off ?? []) {
           Object.assign(env, gitConfigEnv(env, `hook.${name}.enabled`, "false", hostPlatform));
         }

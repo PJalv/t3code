@@ -4,7 +4,7 @@ import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import type { PullRequestChangeBreakdown } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { View } from "react-native";
 import Animated from "react-native-reanimated";
 import { PierreEntryIcon } from "../../components/PierreEntryIcon";
@@ -30,6 +30,7 @@ import {
   type PullRequestParams,
 } from "./usePullRequestDiff";
 import { usePullRequestFileFilter } from "./usePullRequestFileFilter";
+import { filterGerritPatchSetFile } from "./PullRequestGerritSection";
 import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 import { usePullRequestReviewDraft } from "./usePullRequestReviewDraft";
 import { requestPullRequestFileJump } from "./pullRequestFileJump";
@@ -54,8 +55,9 @@ function useChangedFiles(params: PullRequestDiffParams) {
   const diff = usePullRequestDiff(params, terminology);
   const viewed = usePullRequestFilesViewed(params, pr);
   const reviewDraft = usePullRequestReviewDraft(params);
+  const withoutPatchSet = useMemo(() => filterGerritPatchSetFile(diff.parsed), [diff.parsed]);
   const filter = usePullRequestFileFilter(
-    diff.parsed,
+    withoutPatchSet,
     viewed,
     undefined,
     reviewDraft.draft.comments.map((comment) => comment.path),

@@ -15,7 +15,7 @@ import {
 } from "./auth.ts";
 import { PeerLinkLinkPairingInput } from "./peerLink.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
-import { WS_METHODS } from "./rpc.ts";
+import { GerritUploadCommitInput, WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
@@ -23,6 +23,13 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
+  [WS_METHODS.gerritConfigure]: AuthSettingsWriteScope,
+  [WS_METHODS.gerritRemove]: AuthSettingsWriteScope,
+  [WS_METHODS.gerritRemoveCredentials]: AuthSettingsWriteScope,
+  [WS_METHODS.gerritSetSigningPassphrase]: AuthSettingsWriteScope,
+  [WS_METHODS.gerritTest]: AuthSettingsWriteScope,
+  [WS_METHODS.gerritInstallHook]: AuthSourceControlWriteScope,
+
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,
@@ -35,6 +42,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.serverListTextGeneratorModels]: AuthSettingsWriteScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsRunAction]: AuthSourceControlWriteScope,
+  [WS_METHODS.pullRequestsGerritCommand]: AuthSourceControlWriteScope,
+  [WS_METHODS.gerritUploadCommit]: AuthSourceControlWriteScope,
   [WS_METHODS.pullRequestsUpdate]: AuthSourceControlWriteScope,
   [WS_METHODS.pullRequestsComment]: AuthSourceControlWriteScope,
   [WS_METHODS.pullRequestsUpdateComment]: AuthSourceControlWriteScope,
@@ -111,6 +120,7 @@ export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThreadInput);
 const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
 const decodeLinkPairing = Schema.decodeUnknownSync(PeerLinkLinkPairingInput);
+const decodeGerritUpload = Schema.decodeUnknownSync(GerritUploadCommitInput);
 
 export function clientRpcRequiredScopes(
   method: string,
@@ -128,6 +138,11 @@ export function clientRpcRequiredScopes(
       (payload.action === "create_pr" || payload.action === "commit_push_pr")
     )
       return [AuthSourceControlWriteScope, AuthOrchestrationReadScope];
+  }
+  // An upload that attaches to a thread writes the repository and reports into the thread.
+  if (method === WS_METHODS.gerritUploadCommit && input !== undefined) {
+    if (decodeGerritUpload(input).threadId !== undefined)
+      return [AuthSourceControlWriteScope, AuthOrchestrationOperateScope];
   }
   // Handing out access takes holding it: the caller gets back a credential it can spend itself.
   if (method === WS_METHODS.peerLinksPairLink && input !== undefined) {
