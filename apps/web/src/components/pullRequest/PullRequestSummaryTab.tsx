@@ -26,6 +26,7 @@ import {
 import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages, Var, plural, part, select, type Msg } from "gt-react";
 import {
+  Fragment,
   memo,
   useEffect,
   useEffectEvent,
@@ -48,6 +49,7 @@ import { formatFullTimestamp } from "~/timestampFormat";
 
 import { Button } from "../ui/button";
 import { PullRequestEditButton } from "./PullRequestEditButton";
+import { gerritCommitMessageParts, PullRequestGerritSummary } from "./PullRequestGerritSummary";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
   Menu,
@@ -517,8 +519,14 @@ interface SummaryView {
 const summaryViewByScopeKey = new Map<string, SummaryView>();
 
 const COMMENT_FILTER_STORAGE_KEY = "t3code:pull-request-comment-filter:v1";
-const CommentFilterSchema = Schema.Struct({ bots: Schema.Boolean, resolved: Schema.Boolean });
-const DEFAULT_COMMENT_FILTER: typeof CommentFilterSchema.Type = { bots: false, resolved: false };
+const CommentFilterSchema = Schema.Struct({
+  bots: Schema.Boolean,
+  resolved: Schema.Boolean,
+});
+const DEFAULT_COMMENT_FILTER: typeof CommentFilterSchema.Type = {
+  bots: false,
+  resolved: false,
+};
 
 // Memoized: it renders every comment, and the panel re-renders on each query state change.
 export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
@@ -621,7 +629,12 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         size="sm"
         variant="outline"
         className="w-full"
-        onClick={() => setShown({ url: detail.url, count: shownConversations + COMMENT_PAGE })}
+        onClick={() =>
+          setShown({
+            url: detail.url,
+            count: shownConversations + COMMENT_PAGE,
+          })
+        }
       >
         {gt`${plural(
           { count: hiddenConversationCount },
@@ -668,11 +681,16 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   const openCheck = (url: string) => {
     void openLink(url).catch((error: unknown) => {
       console.error(error);
-      toastManager.add({ type: "error", title: m(msg("Unable to open check details")) });
+      toastManager.add({
+        type: "error",
+        title: m(msg("Unable to open check details")),
+      });
     });
   };
 
-  const update = useAtomCommand(pullRequestEnvironment.update, { reportFailure: false });
+  const update = useAtomCommand(pullRequestEnvironment.update, {
+    reportFailure: false,
+  });
   const updateComment = useAtomCommand(pullRequestEnvironment.updateComment, {
     reportFailure: false,
   });
@@ -687,6 +705,8 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
   const descriptionDraftKept = descriptionDraftInForce(descriptionDraft, detail.url, observedAt);
   if (descriptionDraftKept !== descriptionDraft) setDescriptionDraft(descriptionDraftKept);
   const description = descriptionDraftKept?.body ?? detail.body;
+  const gerritMessage = detail.gerrit ? gerritCommitMessageParts(description) : null;
+  const descriptionText = gerritMessage?.body ?? description;
   const descriptionSaving = (descriptionDraftKept?.saves ?? 0) > 0;
   const descriptionSavesRunning = useRef(0);
   // Hosts can reuse comment ids across pull requests.
@@ -786,12 +806,18 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       startDescriptionSave(draft, { url: detail.url, observedAt }, body),
     );
     descriptionSavesRunning.current += 1;
-    const result = await update({ environmentId, input: { ...reference, body } });
+    const result = await update({
+      environmentId,
+      input: { ...reference, body },
+    });
     descriptionSavesRunning.current -= 1;
     const saved = result._tag === "Success";
     setDescriptionDraft((draft) => settleDescriptionSave(draft, key, saved));
     if (!saved) {
-      toastManager.add({ type: "error", title: m(msg("Could not save the description")) });
+      toastManager.add({
+        type: "error",
+        title: m(msg("Could not save the description")),
+      });
     }
     if (descriptionSavesRunning.current === 0) onRefresh();
     return saved;
@@ -822,11 +848,19 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
       setCommentSaving(true);
       const result = await updateComment({
         environmentId,
-        input: { ...reference, commentId: comment.id, kind: comment.kind, body },
+        input: {
+          ...reference,
+          commentId: comment.id,
+          kind: comment.kind,
+          body,
+        },
       });
       setCommentSaving(false);
       if (result._tag === "Failure") {
-        toastManager.add({ type: "error", title: m(msg("Could not save the comment")) });
+        toastManager.add({
+          type: "error",
+          title: m(msg("Could not save the comment")),
+        });
         return;
       }
       setCommentScope(null);
@@ -990,79 +1024,84 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
     >
       <section className="px-4 pt-2.5 pb-1">
         <div className="space-y-2">
-          <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Reviewers`}>
-            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-              {reviewerEntries.length === 0 ? (
-                <span className="text-muted-foreground">
-                  <T context="no reviewers">None</T>
-                </span>
-              ) : (
-                <span className="flex items-center -space-x-1">
-                  {reviewerEntries.map((entry) => {
-                    const login = entry.actor?.login ?? "ghost";
-                    const named =
-                      entry.actor?.name && entry.actor.name !== login
-                        ? `${entry.actor.name} (@${login})`
-                        : login;
-                    return (
-                      <SharedTooltipTrigger
-                        key={entry.key}
-                        render={
-                          <span
-                            className={cn(
-                              "relative rounded-full hover:z-10",
-                              entry.outcome
-                                ? pullRequestReviewOutcomeRingClassName(entry.outcome, entry.stale)
-                                : undefined,
-                            )}
-                          />
-                        }
-                        label={
-                          entry.outcome
-                            ? `${named}: ${
-                                entry.stale
-                                  ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
-                                  : pullRequestReviewOutcomeLabel(entry.outcome, resolve)
-                              }`
-                            : named
-                        }
-                        side="bottom"
-                      >
-                        <PullRequestActorLabel
-                          actor={entry.actor}
-                          tooltip={false}
-                          variant="avatar"
-                        />
-                        {entry.outcome ? (
-                          <>
-                            <PullRequestReviewOutcomeAvatarBadge
-                              outcome={entry.outcome}
-                              stale={entry.stale}
+          {detail.gerrit?.isWip === true && detail.state === "open" ? null : (
+            <PullRequestMetaRow icon={<UsersIcon className="size-3.5" />} label={gt`Reviewers`}>
+              <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {reviewerEntries.length === 0 ? (
+                  <span className="text-muted-foreground">
+                    <T context="no reviewers">None</T>
+                  </span>
+                ) : (
+                  <span className="flex items-center -space-x-1">
+                    {reviewerEntries.map((entry) => {
+                      const login = entry.actor?.login ?? "ghost";
+                      const named =
+                        entry.actor?.name && entry.actor.name !== login
+                          ? `${entry.actor.name} (@${login})`
+                          : login;
+                      return (
+                        <SharedTooltipTrigger
+                          key={entry.key}
+                          render={
+                            <span
+                              className={cn(
+                                "relative rounded-full hover:z-10",
+                                entry.outcome
+                                  ? pullRequestReviewOutcomeRingClassName(
+                                      entry.outcome,
+                                      entry.stale,
+                                    )
+                                  : undefined,
+                              )}
                             />
-                            <span className="sr-only">
-                              {entry.stale
-                                ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
-                                : pullRequestReviewOutcomeLabel(entry.outcome, resolve)}
-                            </span>
-                          </>
-                        ) : null}
-                      </SharedTooltipTrigger>
-                    );
-                  })}
-                </span>
-              )}
-              {/* Azure DevOps accepts reviewers but cannot list candidates. */}
-              {detail.capabilities.reviewers.request &&
-              detail.capabilities.reviewers.listCandidates ? (
-                <PullRequestReviewerPicker
-                  searchable={detail.capabilities.reviewers.searchCandidates === true}
-                  environmentId={environmentId}
-                  reference={reference}
-                  allowed={detail.viewerPermissions.requestReviewers}
-                />
-              ) : null}
-            </span>
-          </PullRequestMetaRow>
+                          }
+                          label={
+                            entry.outcome
+                              ? `${named}: ${
+                                  entry.stale
+                                    ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
+                                    : pullRequestReviewOutcomeLabel(entry.outcome, resolve)
+                                }`
+                              : named
+                          }
+                          side="bottom"
+                        >
+                          <PullRequestActorLabel
+                            actor={entry.actor}
+                            tooltip={false}
+                            variant="avatar"
+                          />
+                          {entry.outcome ? (
+                            <>
+                              <PullRequestReviewOutcomeAvatarBadge
+                                outcome={entry.outcome}
+                                stale={entry.stale}
+                              />
+                              <span className="sr-only">
+                                {entry.stale
+                                  ? pullRequestReviewOutcomeStaleLabel(entry.outcome, resolve)
+                                  : pullRequestReviewOutcomeLabel(entry.outcome, resolve)}
+                              </span>
+                            </>
+                          ) : null}
+                        </SharedTooltipTrigger>
+                      );
+                    })}
+                  </span>
+                )}
+                {/* Azure DevOps accepts reviewers but cannot list candidates. */}
+                {detail.capabilities.reviewers.request &&
+                detail.capabilities.reviewers.listCandidates ? (
+                  <PullRequestReviewerPicker
+                    searchable={detail.capabilities.reviewers.searchCandidates === true}
+                    environmentId={environmentId}
+                    reference={reference}
+                    allowed={detail.viewerPermissions.requestReviewers}
+                  />
+                ) : null}
+              </span>
+            </PullRequestMetaRow>
+          )}
           {detail.labels.length > 0 || detail.capabilities.labels === true ? (
             <PullRequestMetaRow icon={<TagIcon className="size-3.5" />} label={gt`Labels`}>
               <span className="flex min-w-0 flex-wrap items-center gap-1">
@@ -1108,6 +1147,14 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
         />
       </section>
 
+      {detail.gerrit ? (
+        <PullRequestGerritSummary
+          environmentId={environmentId}
+          reference={reference}
+          detail={detail}
+          onRefresh={onRefresh}
+        />
+      ) : null}
       <PullRequestSection
         key={`description:${detail.url}`}
         openKey={`${viewKey}:description`}
@@ -1148,11 +1195,16 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
             <div className="flex items-start gap-1" data-pr-description>
               <PullRequestMarkdown
                 className="min-w-0 flex-1"
-                text={description.trim().length > 0 ? description : gt`_No description provided._`}
+                text={
+                  descriptionText.trim().length > 0
+                    ? descriptionText
+                    : gt`_No description provided._`
+                }
                 cwd={detail.workspaceRoot}
                 environmentId={environmentId}
                 threadRef={threadRef}
-                onTaskListChange={canEditDescription ? toggleTask : undefined}
+                // The shown Gerrit body omits the subject and trailers, so task indexes would not match.
+                onTaskListChange={canEditDescription && !gerritMessage ? toggleTask : undefined}
               />
               {canEditDescription ? (
                 <PullRequestEditButton
@@ -1162,6 +1214,16 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
               ) : null}
             </div>
           )}
+          {!editingDescription && gerritMessage && gerritMessage.footers.length > 0 ? (
+            <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-0.5 font-mono text-xs">
+              {gerritMessage.footers.map((footer) => (
+                <Fragment key={`${footer.key}:${footer.value}`}>
+                  <dt className="text-muted-foreground">{footer.key}</dt>
+                  <dd className="min-w-0 break-all">{footer.value}</dd>
+                </Fragment>
+              ))}
+            </dl>
+          ) : null}
         </div>
       </PullRequestSection>
 

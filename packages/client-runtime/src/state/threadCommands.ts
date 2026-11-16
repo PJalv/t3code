@@ -377,6 +377,16 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    linkReview: createEnvironmentRpcCommand(runtime, {
+      tag: ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+      label: "environment-data:commands:thread:link-review",
+      scheduler,
+    }),
+    unlinkReview: createEnvironmentRpcCommand(runtime, {
+      tag: ORCHESTRATION_V2_WS_METHODS.dispatchCommand,
+      label: "environment-data:commands:thread:unlink-review",
+      scheduler,
+    }),
     linkPullRequest: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:link-pull-request",
       execute: linkThreadPullRequest,

@@ -1,9 +1,15 @@
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAdministrativeClientScopes, connectDeviceVerificationCode } from "@t3tools/contracts";
+import {
+  AuthAdministrativeClientScopes,
+  AuthStandardClientScopes,
+  connectDeviceVerificationCode,
+} from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Duration from "effect/Duration";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as TestClock from "effect/testing/TestClock";
@@ -78,6 +84,100 @@ const requestMetadata = {
 it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
   "EnvironmentAuth.layer",
   (it) => {
+    it.effect("authorizes only the authenticated app object and rechecks revocation", () =>
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const issued = yield* auth.issueSession({ scopes: ["source-control:write"] });
+        const session = yield* auth.authenticateHttpRequest(makeBearerRequest(issued.token));
+        expect((yield* auth.authorizeAppSession(session, ["source-control:write"])).sessionId).toBe(
+          issued.sessionId,
+        );
+        expect(Object.isFrozen(session)).toBe(true);
+        expect(Object.isFrozen(session.scopes)).toBe(true);
+        expect(
+          (yield* auth
+            .authorizeAppSession({ ...session }, ["source-control:write"])
+            .pipe(Effect.flip))._tag,
+        ).toBe("ServerAuthForbiddenOperationError");
+        expect(
+          (yield* auth.authorizeAppSession(session, ["settings:write"]).pipe(Effect.flip))._tag,
+        ).toBe("ServerAuthForbiddenOperationError");
+        yield* sessions.revoke(issued.sessionId);
+        expect(
+          (yield* auth.authorizeAppSession(session, ["source-control:write"]).pipe(Effect.flip))
+            ._tag,
+        ).toBe("ServerAuthForbiddenOperationError");
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
+    it.effect("expires authority already handed to a connected app", () =>
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const issued = yield* auth.issueSession({
+          ttl: Duration.seconds(1),
+          scopes: ["source-control:write"],
+        });
+        const session = yield* auth.authenticateHttpRequest(makeBearerRequest(issued.token));
+        yield* auth.authorizeAppSession(session, ["source-control:write"]);
+        yield* TestClock.adjust("2 seconds");
+        expect(
+          (yield* auth.authorizeAppSession(session, ["source-control:write"]).pipe(Effect.flip))
+            ._tag,
+        ).toBe("ServerAuthForbiddenOperationError");
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
+    it.effect("preserves trusted authority through a real WebSocket ticket handoff", () =>
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const issued = yield* auth.issueSession({ scopes: ["source-control:write"] });
+        const session = yield* auth.authenticateHttpRequest(makeBearerRequest(issued.token));
+        const ticket = yield* auth.issueWebSocketTicket(session);
+        const request = HttpServerRequest.fromWeb(
+          new Request(
+            `http://localhost/ws?wsTicket=${encodeURIComponent(Redacted.value(ticket.ticket))}`,
+          ),
+        );
+        const socket = yield* auth.authenticateWebSocketUpgrade(request, "rpc");
+        expect((yield* auth.authorizeAppSession(socket, ["source-control:write"])).sessionId).toBe(
+          issued.sessionId,
+        );
+        expect(
+          (yield* auth
+            .authorizeAppSession({ ...socket }, ["source-control:write"])
+            .pipe(Effect.flip))._tag,
+        ).toBe("ServerAuthForbiddenOperationError");
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
+    it.effect("refuses MCP audience even when its token has every application scope", () =>
+      Effect.gen(function* () {
+        const auth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const issued = yield* sessions.issue({
+          subject: "mcp-client",
+          method: "bearer-access-token",
+          scopes: AuthStandardClientScopes,
+        });
+        expect(
+          (yield* auth.authenticateHttpRequest(makeBearerRequest(issued.token)).pipe(Effect.flip))
+            ._tag,
+        ).toBe("ServerAuthInvalidCredentialError");
+        const mcp = yield* auth.authenticateMcpClient(makeBearerRequest(issued.token));
+        const forged: EnvironmentAuth.AuthenticatedSession = {
+          sessionId: mcp.sessionId,
+          subject: "mcp-client",
+          method: "bearer-access-token",
+          scopes: AuthStandardClientScopes,
+        };
+        expect(
+          (yield* auth.authorizeAppSession(forged, ["source-control:write"]).pipe(Effect.flip))
+            ._tag,
+        ).toBe("ServerAuthForbiddenOperationError");
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
     it.effect("exchanges the reusable dev token for a local scoped OAuth session", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;

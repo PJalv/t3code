@@ -160,6 +160,7 @@ export function RemoteRepositorySummary(props: {
   readonly source: AddProjectRemoteSource;
   readonly title: string;
   readonly description: string;
+  readonly href?: string;
 }) {
   return (
     <div className="shrink-0 p-2 pb-0">
@@ -172,7 +173,18 @@ export function RemoteRepositorySummary(props: {
           icon={remoteProjectSourceIcon(props.source, ITEM_ICON_CLASS)}
           title={<span className="truncate">{props.title}</span>}
           description={
-            <span className="truncate text-muted-foreground/85 text-xs">{props.description}</span>
+            props.href ? (
+              <a
+                href={props.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="truncate text-muted-foreground/85 text-xs hover:underline"
+              >
+                {props.description}
+              </a>
+            ) : (
+              <span className="truncate text-muted-foreground/85 text-xs">{props.description}</span>
+            )
           }
         />
       </div>

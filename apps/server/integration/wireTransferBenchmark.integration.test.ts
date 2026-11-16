@@ -178,6 +178,8 @@ import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as PullRequestHttp from "../src/pullRequest/http.ts";
 import * as PullRequestReviewGuideService from "../src/pullRequest/PullRequestReviewGuideService.ts";
 import * as PullRequestService from "../src/pullRequest/PullRequestService.ts";
+import * as GerritDirectService from "../src/sourceControl/GerritDirectService.ts";
+import * as GerritService from "../src/sourceControl/GerritService.ts";
 import * as DesktopTelemetryReceiver from "../src/resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as HostResources from "../src/resourceTelemetry/HostResources.ts";
 import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetryClient.ts";
@@ -1440,6 +1442,8 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PullRequestService.PullRequestService)({
           diff: () => Effect.succeed(prDiffFixture),
         }),
+        Layer.mock(GerritDirectService.GerritDirectService)({}),
+        Layer.mock(GerritService.GerritService)({}),
         Layer.mock(ServerBrowser.ServerBrowser)({
           profileReporter: Effect.succeed(() => Effect.void),
         }),

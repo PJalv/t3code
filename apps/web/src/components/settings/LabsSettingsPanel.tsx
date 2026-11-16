@@ -261,7 +261,9 @@ function WorkflowSkippedRunsRow() {
           <SettingResetButton
             ariaLabel={gt`Reset skipped runs kept to default`}
             onClick={() =>
-              updateSettings({ workflowSkippedRunsKept: DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT })
+              updateSettings({
+                workflowSkippedRunsKept: DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
+              })
             }
           />
         ) : null

@@ -3,6 +3,7 @@ import { Atom } from "effect/reactivity";
 import type {
   PullRequestRef,
   EnvironmentId,
+  ProjectId,
   PullRequestSummary,
   ScopedThreadRef,
   ThreadPullRequestLink,
@@ -28,7 +29,7 @@ import {
 } from "lucide-react";
 import { LegendList } from "@legendapp/list/react";
 import { msg, T, useGT, useMessages, Var, select, plural, part, type Msg } from "gt-react";
-import { memo, useState } from "react";
+import { memo, useState, type MouseEvent } from "react";
 
 import {
   COMPOSER_PULL_REQUEST_DRAG_TYPE,
@@ -44,6 +45,7 @@ import {
   useSharedPullRequestSummary,
 } from "~/state/pullRequests";
 import { usePullRequestIntentPrefetch } from "./usePullRequestIntentPrefetch";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { cn } from "~/lib/utils";
 import { useShortcutModifierState } from "~/shortcutModifierState";
 import { useProjects, useServerConfigs, useThreadShell } from "~/state/entities";
@@ -109,6 +111,7 @@ function ChecksGlyph({
 function LinkRowImpl({
   line,
   threadRef,
+  projectId,
   reference,
   speedMode,
   onUnlink,
@@ -118,6 +121,7 @@ function LinkRowImpl({
 }: {
   line: PullRequestListLine;
   threadRef: ScopedThreadRef;
+  projectId: ProjectId | null;
   reference: PullRequestRef | null;
   speedMode: boolean;
   onUnlink: (link: ThreadPullRequestLink) => void;
@@ -134,6 +138,29 @@ function LinkRowImpl({
     ? { getBoundingClientRect: () => new DOMRect(menuPosition.x, menuPosition.y, 0, 0) }
     : undefined;
   const { link, depth, stack } = line;
+  const openLink = (event: MouseEvent<HTMLElement>) => {
+    const url = URL.parse(link.url);
+    if (
+      projectId !== null &&
+      url &&
+      /\/\+\/\d+(?:\/|$)/u.test(url.pathname) &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      event.button !== 1
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      useRightPanelStore.getState().openPullRequest(threadRef, {
+        projectId,
+        host: link.host,
+        repository: link.repository,
+        number: link.number,
+        url: link.url,
+      });
+      return;
+    }
+    openPrLink(event, link.url, threadRef);
+  };
   const snapshot = link.snapshot;
   const summary = useSharedPullRequestSummary(threadRef.environmentId, reference, {
     restoreDetail: true,
@@ -195,7 +222,7 @@ function LinkRowImpl({
       )}
       <a
         href={link.url}
-        onClick={(event) => openPrLink(event, link.url, threadRef)}
+        onClick={openLink}
         // Outside drops use the URL; the composer uses this context-chip payload.
         onDragStart={
           status === null
@@ -380,7 +407,7 @@ function LinkRowImpl({
               <LinkIcon className="size-3.5" />
               <T>Copy link</T>
             </MenuItem>
-            <MenuItem onClick={(event) => openPrLink(event, link.url, threadRef)}>
+            <MenuItem onClick={openLink}>
               <ArrowUpRightIcon className="size-3.5" />
               <T context="verb, open a link">Open</T>
             </MenuItem>
@@ -607,6 +634,7 @@ function EnabledThreadPullRequestsPanel({ threadRef }: { threadRef: ScopedThread
             <LinkRow
               line={line}
               threadRef={threadRef}
+              projectId={thread?.projectId ?? null}
               reference={references.get(line.link) ?? null}
               speedMode={speedMode}
               onUnlink={handleUnlink}

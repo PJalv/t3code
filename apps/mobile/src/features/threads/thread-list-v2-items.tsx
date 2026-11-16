@@ -1185,7 +1185,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     : null;
   const livePr = useThreadPr(props.preview ? null : thread);
   const pr = props.preview ? presentThreadLinkedPullRequests(thread.pullRequests, m) : livePr;
-  const prBadgeLabel = pr ? resolveThreadPrBadgeAction(pr, m).accessibilityLabel : null;
+  const prBadgeLabel = pr ? (resolveThreadPrBadgeAction(pr, m)?.accessibilityLabel ?? null) : null;
   const handleOpenPullRequests = useCallback(() => {
     if (pr) onOpenThreadPullRequests(thread, pr);
   }, [onOpenThreadPullRequests, pr, thread]);

@@ -24,6 +24,7 @@ import type {
   EnvironmentId,
   PullRequestDetailView,
   PullRequestDiffSide,
+  PullRequestGerritComparison,
   PullRequestDiffResult,
   PullRequestOmittedFileStat,
   PullRequestRef,
@@ -148,6 +149,11 @@ import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { getFileViewedRange, isLineInFileDiff } from "./pullRequestDiff.logic";
 import { PullRequestDiffStat, PullRequestMetaLine } from "./pullRequestPresentation";
 import { PullRequestDiffUnavailableState } from "./PullRequestDiffUnavailableState";
+import {
+  buildGerritComparison,
+  isGerritFilePath,
+  PullRequestGerritPatchSets,
+} from "./PullRequestGerritPatchSets";
 import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 import { hasCutLines } from "@t3tools/shared/diffCutLines";
 import { CUT_LINES_CSS, markCutLineNotes } from "./cutLineNotes";
@@ -168,7 +174,10 @@ interface ReviewAnnotationGroup {
   readonly pending: ReadonlyArray<PendingReviewComment>;
   readonly draft: boolean;
   readonly image?: { readonly url: string; readonly path: string };
-  readonly withheld?: { readonly path: string; readonly status: WithheldFileStatus };
+  readonly withheld?: {
+    readonly path: string;
+    readonly status: WithheldFileStatus;
+  };
 }
 
 type WithheldFileStatus = "idle" | "loading" | "error" | "empty";
@@ -184,7 +193,12 @@ const withheldFileDiffsAtom = Atom.family((key: string) => {
   };
   return Atom.make((get) =>
     paths.map((path) =>
-      get(pullRequestEnvironment.diff({ environmentId, input: { ...input, path } })),
+      get(
+        pullRequestEnvironment.diff({
+          environmentId,
+          input: { ...input, path },
+        }),
+      ),
     ),
   ).pipe(Atom.withLabel(`pull-request-withheld-file-diffs:${key}`));
 });
@@ -540,11 +554,18 @@ function PullRequestCodeTab({
   }>({ key: "", cursor: null, slices: NO_SLICES });
 
   const referenceKey = pullRequestReviewKey(reference);
+  const [gerritSelections, setGerritSelections] = useState<
+    Record<string, PullRequestGerritComparison>
+  >({});
+  const selectionKey = JSON.stringify([environmentId, referenceKey]);
+  const gerritComparison = detail.gerrit
+    ? buildGerritComparison(detail.gerrit, gerritSelections[selectionKey])
+    : undefined;
   // A commit opened from the timeline or left selected across a force-push may no longer be
   // part of the pull request; read it as "All commits" instead of requesting its diff.
   const selectedCommit = detail.commits.find((entry) => entry.oid === selectedCommitOid);
-  const commit = selectedCommit?.oid ?? null;
-  const scopeKey = JSON.stringify([environmentId, referenceKey, commit]);
+  const commit = detail.gerrit ? null : (selectedCommit?.oid ?? null);
+  const scopeKey = JSON.stringify([environmentId, referenceKey, commit, gerritComparison]);
   // The panel keeps this mounted across pull requests, so an open composer would otherwise
   // survive the switch and attach its comment to whichever one is on screen when it is sent.
   const [stateScopeKey, setStateScopeKey] = useState(scopeKey);
@@ -568,6 +589,7 @@ function PullRequestCodeTab({
         ...reference,
         ...(cursor === null ? {} : { cursor }),
         ...(commit === null ? {} : { commit }),
+        ...(gerritComparison === undefined ? {} : { gerritComparison }),
       },
     }),
     messages,
@@ -620,13 +642,21 @@ function PullRequestCodeTab({
         return previous;
       }
       // Drop later slices when replacing a changed page; their cursors target the old diff.
-      return { key: scopeKey, cursor, slices: [...slices.slice(0, index), next] };
+      return {
+        key: scopeKey,
+        cursor,
+        slices: [...slices.slice(0, index), next],
+      };
     });
   }
   const refreshFirstDiffPage = useAtomRefresh(
     pullRequestEnvironment.diff({
       environmentId,
-      input: { ...reference, ...(commit === null ? {} : { commit }) },
+      input: {
+        ...reference,
+        ...(commit === null ? {} : { commit }),
+        ...(gerritComparison === undefined ? {} : { gerritComparison }),
+      },
     }),
   );
   const reviewKey = referenceKey;
@@ -667,10 +697,17 @@ function PullRequestCodeTab({
     readonly shownKeys: ReadonlyMap<string, string>;
   }>({ scope: "", paths: NO_PATHS, shownKeys: new Map() });
   const withheldPaths = withheldLoads.scope === scopeKey ? withheldLoads.paths : NO_PATHS;
-  const withheldInput = { ...reference, ...(commit === null ? {} : { commit }) };
+  const withheldInput = {
+    ...reference,
+    ...(commit === null ? {} : { commit }),
+    ...(gerritComparison === undefined ? {} : { gerritComparison }),
+  };
   const atomRegistry = useContext(RegistryContext);
   const withheldFileDiff = (path: string) =>
-    pullRequestEnvironment.diff({ environmentId, input: { ...withheldInput, path } });
+    pullRequestEnvironment.diff({
+      environmentId,
+      input: { ...withheldInput, path },
+    });
   const refreshWithheldFiles = useEffectEvent(() => {
     for (const path of withheldPaths) atomRegistry.refresh(withheldFileDiff(path));
   });
@@ -715,11 +752,16 @@ function PullRequestCodeTab({
     reply: hostReview.reply && detail.viewerPermissions.comment,
     resolve: hostReview.resolve && detail.viewerPermissions.resolve,
   };
-  const canCommentOnLines = review.inlineComment && commit === null;
+  const canCommentOnLines =
+    review.inlineComment &&
+    commit === null &&
+    (gerritComparison === undefined ||
+      (gerritComparison.patchSet === detail.gerrit?.currentPatchSet &&
+        gerritComparison.base === "base"));
   const rangeComments = hostReview.rangeComment === true;
   // Agent context is local, so it does not require host comment permission.
   const canSelectLines =
-    commit === null && (review.inlineComment || onAddToAgentSelection !== undefined);
+    commit === null && (canCommentOnLines || onAddToAgentSelection !== undefined);
   const {
     parsedSlices,
     loadedFiles: pagedFiles,
@@ -727,7 +769,11 @@ function PullRequestCodeTab({
   } = diffModel(loadedSlices, `pull-request:${scopeKey}:${ignoreWhitespace}`, ignoreWhitespace);
   const withheldResults = useAtomValue(
     withheldFileDiffsAtom(
-      JSON.stringify({ environmentId, input: withheldInput, paths: withheldPaths }),
+      JSON.stringify({
+        environmentId,
+        input: withheldInput,
+        paths: withheldPaths,
+      }),
     ),
   );
   // A refetch keeps showing the last patch, whose lines may not exist at the new head.
@@ -781,13 +827,14 @@ function PullRequestCodeTab({
       });
     }
   }
-  const loadedFiles =
+  const allLoadedFiles =
     withheldFiles.size === 0
       ? pagedFiles
       : // A refreshed page may carry the file's patch itself now.
         pagedFiles.map((file) =>
           file.hunks.length === 0 ? (withheldFiles.get(resolveFileDiffPath(file)) ?? file) : file,
         );
+  const loadedFiles = allLoadedFiles.filter((file) => isGerritFilePath(resolveFileDiffPath(file)));
   const loadWithheldFile = (path: string) => {
     // The read is keyed without the head, so even a first load must not reuse an older one.
     atomRegistry.refresh(withheldFileDiff(path));
@@ -854,7 +901,19 @@ function PullRequestCodeTab({
     if (commit !== null) return placed;
     for (const file of files) {
       for (const thread of threadsByPath.get(resolveFileDiffPath(file)) ?? []) {
-        if (thread.line !== null && isLineInFileDiff(file, thread.side, thread.line)) {
+        if (
+          thread.line !== null &&
+          (gerritComparison === undefined ||
+            (thread.gerrit?.patchSet === gerritComparison.patchSet &&
+              thread.comments.every(
+                (comment) =>
+                  comment.gerrit?.patchSet == null ||
+                  comment.gerrit.patchSet === gerritComparison.patchSet,
+              ) &&
+              (thread.side !== "left" ||
+                (gerritComparison.base === "base" && thread.gerrit.parent === undefined)))) &&
+          isLineInFileDiff(file, thread.side, thread.line)
+        ) {
           placed.add(thread.id);
         }
       }
@@ -911,7 +970,7 @@ function PullRequestCodeTab({
       if (thread.line === null || !placedThreadIds.has(thread.id)) continue;
       groupAt(thread.side, thread.line).threads.push(thread);
     }
-    if (commit === null) {
+    if (canCommentOnLines) {
       for (const comment of pendingComments) {
         if (comment.path !== path) continue;
         const anchor = getReviewPositionAnchor(comment.position);
@@ -926,14 +985,23 @@ function PullRequestCodeTab({
     const annotations: ReviewAnnotation[] = [...groups.values()].map((group) => ({
       side: toViewerSide(group.side),
       lineNumber: group.line,
-      metadata: { threads: group.threads, pending: group.pending, draft: group.draft },
+      metadata: {
+        threads: group.threads,
+        pending: group.pending,
+        draft: group.draft,
+      },
     }));
     const imageUrl = imagePreviewUrl(fileDiff, path);
     if (imageUrl !== null) {
       annotations.push({
         side: "additions",
         lineNumber: 0,
-        metadata: { threads: [], pending: [], draft: false, image: { url: imageUrl, path } },
+        metadata: {
+          threads: [],
+          pending: [],
+          draft: false,
+          image: { url: imageUrl, path },
+        },
       });
     } else if (fileDiff.hunks.length === 0 && omittedFileStats.has(path)) {
       annotations.push({
@@ -1257,12 +1325,16 @@ function PullRequestCodeTab({
     themeType: resolvedTheme,
     stickyHeaders: true,
     // Full contents would not match the cut lines, and would bring back the lines just cut.
-    loadDiffFiles: (fileDiff: FileDiffMetadata) =>
-      cutFiles.has(fileDiff)
-        ? Promise.reject(
-            new Error(m(msg("Unchanged lines are unavailable in a file with cut lines."))),
-          )
-        : loadDiffFiles(fileDiff),
+    ...(gerritComparison === undefined
+      ? {
+          loadDiffFiles: (fileDiff: FileDiffMetadata) =>
+            cutFiles.has(fileDiff)
+              ? Promise.reject(
+                  new Error(m(msg("Unchanged lines are unavailable in a file with cut lines."))),
+                )
+              : loadDiffFiles(fileDiff),
+        }
+      : {}),
     enableGutterUtility: canSelectLines && draft === null && !withheldRefetching,
     enableLineSelection: canSelectLines && draft === null && !withheldRefetching,
     onGutterUtilityClick: beginComment,
@@ -1324,7 +1396,9 @@ function PullRequestCodeTab({
       fixLabel={fixFindingLabel}
       {...(onFixFinding ? { onFix: () => onFixFinding({ kind: "thread", thread }) } : {})}
       {...(onAddToChat
-        ? { onAddToChat: (loaded) => onAddToChat({ kind: "thread", thread: loaded }) }
+        ? {
+            onAddToChat: (loaded) => onAddToChat({ kind: "thread", thread: loaded }),
+          }
         : {})}
       onLoadMore={async (cursor): Promise<PullRequestThreadCommentsResult | null> => {
         const result = await loadThreadComments({
@@ -1367,7 +1441,11 @@ function PullRequestCodeTab({
         void runThreadCommand(m(msg("The conversation could not be updated")), () =>
           setThreadResolution({
             environmentId,
-            input: { ...reference, threadId: thread.id, resolved: !thread.isResolved },
+            input: {
+              ...reference,
+              threadId: thread.id,
+              resolved: !thread.isResolved,
+            },
           }),
         )
       }
@@ -1495,7 +1573,18 @@ function PullRequestCodeTab({
   const toolbar = (
     <div className="@container flex h-10 min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-background px-4 text-xs text-muted-foreground">
       <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-clip">
-        {orderedCommits.length > 0 ? (
+        {detail.gerrit && gerritComparison ? (
+          <PullRequestGerritPatchSets
+            detail={detail.gerrit}
+            comparison={gerritComparison}
+            onChange={(comparison) =>
+              setGerritSelections((previous) => ({
+                ...previous,
+                [selectionKey]: comparison,
+              }))
+            }
+          />
+        ) : orderedCommits.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={<Button size="xs" variant="secondary" />}
@@ -1981,20 +2070,23 @@ function PullRequestCodeTab({
         </div>,
       );
     }
-    return withToolbar(
-      <p className="px-4 py-5 text-sm text-muted-foreground">
-        {commit === null
-          ? gt`This ${select(
-              { term },
-              {
-                mr: "merge request",
-                cr: "change request",
-                other: "pull request",
-              },
-            )} has no file changes.`
-          : gt`This commit has no file changes.`}
-      </p>,
-    );
+    // Gerrit change-level threads have no file; fall through to list them below.
+    if (detail.reviewThreads.length === 0) {
+      return withToolbar(
+        <p className="px-4 py-5 text-sm text-muted-foreground">
+          {commit === null
+            ? gt`This ${select(
+                { term },
+                {
+                  mr: "merge request",
+                  cr: "change request",
+                  other: "pull request",
+                },
+              )} has no file changes.`
+            : gt`This commit has no file changes.`}
+        </p>,
+      );
+    }
   }
 
   // Wait here rather than in the viewer's own placeholder, so panel focus stays on this scroller.
@@ -2046,12 +2138,30 @@ function PullRequestCodeTab({
                 {[...orphanFiles].map(([path, threads]) => (
                   <div key={path}>
                     <SharedTooltipTrigger
-                      render={<p className="truncate px-3 text-xs text-muted-foreground">{path}</p>}
+                      render={
+                        <p className="truncate px-3 text-xs text-muted-foreground">
+                          {isGerritFilePath(path) ? path : gt`Change-level conversation`}
+                        </p>
+                      }
                       label={<TooltipPath>{path}</TooltipPath>}
                     />
                     <div className="mt-1 space-y-2">
                       {threads.map((thread) => (
                         <div key={thread.id}>
+                          {[
+                            ...new Set(
+                              [
+                                thread.gerrit?.patchSet,
+                                ...thread.comments.map((comment) => comment.gerrit?.patchSet),
+                              ].filter((patchSet) => patchSet != null),
+                            ),
+                          ].map((patchSet) => (
+                            <p key={patchSet} className="px-3 text-xs text-muted-foreground">
+                              <T>
+                                From patch set <Var>{patchSet}</Var>
+                              </T>
+                            </p>
+                          ))}
                           {thread.line === null ? null : (
                             <p className="px-3 text-xs text-muted-foreground">
                               <T>

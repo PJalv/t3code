@@ -406,6 +406,7 @@ export function applyServerSettingsPatch(
     textGenerators: textGeneratorsPatch,
     secretProviders: secretProvidersPatch,
     sourceControlHosts: sourceControlHostsPatch,
+    gerritConnections: gerritConnectionsPatch,
     usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
@@ -558,6 +559,14 @@ export function applyServerSettingsPatch(
               ? [current.worktreesDirectory]
               : []),
           ],
+        }
+      : {}),
+    ...(gerritConnectionsPatch !== undefined
+      ? {
+          gerritConnections: mergeSettingsEntries(
+            current.gerritConnections,
+            gerritConnectionsPatch,
+          ),
         }
       : {}),
     // Per host, a patched field replaces the saved one: deepMerge would keep a cleared account pin.

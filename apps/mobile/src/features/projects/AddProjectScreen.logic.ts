@@ -1,3 +1,16 @@
+import type { GerritProjectSearchResult } from "@t3tools/contracts";
+import { getCloneDirectoryName } from "@t3tools/client-runtime/operations/projects";
+
+export function gerritCloneDestination(match: GerritProjectSearchResult["results"][number]) {
+  return {
+    remoteUrl: match.preferredTransport === "ssh" ? match.sshUrl : match.httpUrl,
+    repositoryTitle: match.project,
+    repositoryName: getCloneDirectoryName(match.project),
+    gerritInstallation: match.installation,
+    gerritProject: match.project,
+  };
+}
+
 import { newTaskFlowKey } from "../threads/new-task-flow-state";
 import { isDraftThreadRoute, type NewTaskDraftRouteParams } from "../threads/thread-route-state";
 
