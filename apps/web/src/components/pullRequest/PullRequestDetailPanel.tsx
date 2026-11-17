@@ -79,7 +79,10 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import {
+  capitalizeTerm,
+  sourceControlClients,
+} from "@t3tools/client-runtime/source-control-clients";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { vcsEnvironment } from "~/state/vcs";
 import { RelativeTime } from "~/components/RelativeTime";
@@ -1768,6 +1771,7 @@ export function PullRequestDetailPanel({
                   <span className="flex min-w-0 flex-1 items-center gap-1.5 font-mono text-2xs text-muted-foreground/65">
                     <PullRequestBaseBranch
                       baseBranch={detail.baseBranch}
+                      terminology={terminology.singular}
                       freshness={freshness}
                       stacked={isStackedPullRequest}
                       pending={actionPending}
@@ -1893,6 +1897,7 @@ export function PullRequestDetailPanel({
                 base={
                   <PullRequestBaseBranch
                     baseBranch={detail.baseBranch}
+                    terminology={terminology.singular}
                     freshness={freshness}
                     stacked={isStackedPullRequest}
                     pending={actionPending}
@@ -1965,6 +1970,7 @@ export function PullRequestDetailPanel({
         ) : null}
         {detail ? (
           <PullRequestDetailTabBar
+            label={`${capitalizeTerm(terminology.singular)} tabs`}
             tabs={visibleTabs}
             value={tab}
             onValueChange={selectTab}
@@ -2037,14 +2043,24 @@ export function PullRequestDetailPanel({
                     className="inline-flex items-center gap-1"
                     aria-label={
                       activityError
-                        ? gt("Commits unavailable")
-                        : gt(
-                            "{count, plural, one {{formatted} commit} other {{formatted} commits}}",
-                            {
-                              count: detail.commits.length,
-                              formatted: detail.commits.length.toLocaleString(),
-                            },
-                          )
+                        ? detail.provider === "gerrit"
+                          ? gt("Patch sets unavailable")
+                          : gt("Commits unavailable")
+                        : detail.provider === "gerrit"
+                          ? gt(
+                              "{count, plural, one {{formatted} patch set} other {{formatted} patch sets}}",
+                              {
+                                count: detail.commits.length,
+                                formatted: detail.commits.length.toLocaleString(),
+                              },
+                            )
+                          : gt(
+                              "{count, plural, one {{formatted} commit} other {{formatted} commits}}",
+                              {
+                                count: detail.commits.length,
+                                formatted: detail.commits.length.toLocaleString(),
+                              },
+                            )
                     }
                   >
                     <GitCommitHorizontalIcon aria-hidden className="size-3" />
