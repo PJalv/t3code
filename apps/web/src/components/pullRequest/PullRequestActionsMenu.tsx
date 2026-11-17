@@ -170,6 +170,8 @@ export function PullRequestActionsMenu({
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const inlineConfirm = useInlineActionConfirm(pullRequestKey);
   const actionPending = pendingAction !== null;
+  const mergeLabel = terminology.verbs?.merge ?? "Merge";
+  const closeLabel = terminology.verbs?.close ?? "Close";
   const maintainerEditsHintId = useId();
   const updatePullRequest = useAtomCommand(pullRequestEnvironment.update, {
     reportFailure: false,
@@ -222,20 +224,12 @@ export function PullRequestActionsMenu({
                   refreshing
                     ? gt`Refreshing ${select(
                         { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )}`
+                        { mr: "merge request", cr: "change", other: "pull request" },
+                    )}`
                     : gt`More ${select(
                         { term: changeRequestTermKind(terminology) },
-                        {
-                          mr: "merge request",
-                          cr: "change request",
-                          other: "pull request",
-                        },
-                      )} actions`
+                        { mr: "merge request", cr: "change request", other: "pull request" },
+                    )} actions`
                 }
                 size="icon-xs"
                 variant="ghost-muted"
@@ -253,20 +247,12 @@ export function PullRequestActionsMenu({
           refreshing
             ? gt`Refreshing ${select(
                 { term: changeRequestTermKind(terminology) },
-                {
-                  mr: "merge request",
-                  cr: "change request",
-                  other: "pull request",
-                },
-              )}`
+                { mr: "merge request", cr: "change", other: "pull request" },
+            )}`
             : gt`More ${select(
                 { term: changeRequestTermKind(terminology) },
-                {
-                  mr: "merge request",
-                  cr: "change request",
-                  other: "pull request",
-                },
-              )} actions`
+                { mr: "merge request", cr: "change request", other: "pull request" },
+            )} actions`
         }
       />
       <MenuPopup align="end" side="bottom">
@@ -393,18 +379,26 @@ export function PullRequestActionsMenu({
                 ) : (
                   <PullRequestGlyph.draft className="size-3.5" />
                 )}
-                {detail.isDraft ? gt`Ready for review` : gt`Convert to draft`}
+                {detail.isDraft
+                  ? (terminology.verbs?.ready ?? gt`Ready for review`)
+                  : (terminology.verbs?.draft ?? gt`Convert to draft`)}
               </MenuItem>
             ) : null}
             {showsMergeNow ? (
               <MenuItem
                 closeOnClick={inlineConfirm.isArmed("merge")}
-                aria-label={inlineConfirm.isArmed("merge") ? gt`Confirm merge?` : gt`Merge now`}
+                aria-label={
+                  inlineConfirm.isArmed("merge")
+                    ? gt`Confirm ${{ action: mergeLabel.toLowerCase() }}?`
+                    : gt`${{ action: mergeLabel }} now`
+                }
                 disabled={actionPending}
                 {...inlineConfirm.props("merge", () => void perform("merge", selectedMergeMethod))}
               >
                 <PullRequestGlyph.merged className="size-3.5" />
-                {inlineConfirm.isArmed("merge") ? gt`Confirm merge?` : gt`Merge now`}
+                {inlineConfirm.isArmed("merge")
+                  ? gt`Confirm ${{ action: mergeLabel.toLowerCase() }}?`
+                  : gt`${{ action: mergeLabel }} now`}
               </MenuItem>
             ) : null}
             {autoMergeArmed && can("disable-auto-merge") ? (
@@ -527,14 +521,14 @@ export function PullRequestActionsMenu({
               closeOnClick={inlineConfirm.isArmed("close")}
               aria-label={
                 inlineConfirm.isArmed("close")
-                  ? gt`Confirm close?`
-                  : gt`Close ${select(
+                  ? (terminology.verbs?.close
+                    ? gt`Confirm ${{ action: closeLabel.toLowerCase() }}?`
+                    : gt`Confirm close?`)
+                  : terminology.verbs?.close
+                    ? `${closeLabel} ${terminology.singular}`
+                    : gt`Close ${select(
                       { term: changeRequestTermKind(terminology) },
-                      {
-                        mr: "merge request",
-                        cr: "change request",
-                        other: "pull request",
-                      },
+                      { mr: "merge request", cr: "change request", other: "pull request" },
                     )}`
               }
               variant="destructive"
@@ -543,15 +537,15 @@ export function PullRequestActionsMenu({
             >
               <PullRequestGlyph.closed className="size-3.5" />
               {inlineConfirm.isArmed("close")
-                ? gt`Confirm close?`
-                : gt`Close ${select(
-                    { term: changeRequestTermKind(terminology) },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}`}
+                ? (terminology.verbs?.close
+                    ? gt`Confirm ${{ action: closeLabel.toLowerCase() }}?`
+                    : gt`Confirm close?`)
+                : terminology.verbs?.close
+                  ? `${closeLabel} ${terminology.singular}`
+                  : gt`Close ${select(
+                      { term: changeRequestTermKind(terminology) },
+                      { mr: "merge request", cr: "change request", other: "pull request" },
+                    )}`}
             </MenuItem>
           </>
         ) : detail.state === "closed" && can("reopen") ? (
@@ -559,16 +553,20 @@ export function PullRequestActionsMenu({
             <MenuSeparator />
             <MenuItem disabled={actionPending} onClick={() => void perform("reopen")}>
               <PullRequestGlyph.reopen className="size-3.5" />
-              <T>
-                Reopen{" "}
-                <Select
-                  value={changeRequestTermKind(terminology)}
-                  mr="merge request"
-                  cr="change request"
-                >
-                  pull request
-                </Select>
-              </T>
+              {terminology.verbs?.reopen ? (
+                `${terminology.verbs.reopen} ${terminology.singular}`
+              ) : (
+                <T>
+                  Reopen{" "}
+                  <Select
+                    value={changeRequestTermKind(terminology)}
+                    mr="merge request"
+                    cr="change request"
+                  >
+                    pull request
+                  </Select>
+                </T>
+              )}
             </MenuItem>
           </>
         ) : detail.state === "merged" && can("revert") ? (

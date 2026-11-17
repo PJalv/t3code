@@ -23,7 +23,15 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 type PullRequestSpeedActionEntry = Pick<
   EnvironmentPullRequestEntry,
-  "environmentId" | "projectId" | "host" | "repository" | "number" | "state" | "isDraft"
+  | "environmentId"
+  | "projectId"
+  | "host"
+  | "repository"
+  | "number"
+  | "state"
+  | "isDraft"
+  | "provider"
+  | "gerrit"
 > & { readonly stack?: object | undefined };
 
 export interface PullRequestSpeedActionResult<Entry = EnvironmentPullRequestEntry> {
@@ -100,7 +108,7 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
       )} #${{ number: entry.number }}`}
     >
       {actions.map((action) => {
-        const label = resolve(ACTIONS[action].label);
+        const label = terminology.verbs?.[action] ?? resolve(ACTIONS[action].label);
         const Icon = ACTIONS[action].Icon;
         const stackTooltip =
           action === "merge" && entry.stack !== undefined
@@ -135,7 +143,9 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
             label={
               stackTooltip ??
               (action === "close" && onCloseSweepStart
-                ? gt`Close immediately, or drag across rows to close several`
+                ? terminology.verbs?.close
+                  ? gt`${{ action: label }} immediately, or drag across rows to ${{ verb: label.toLowerCase() }} several`
+                  : gt`Close immediately, or drag across rows to close several`
                 : resolve(ACTIONS[action].immediate))
             }
           >

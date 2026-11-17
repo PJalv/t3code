@@ -182,6 +182,8 @@ function LinkRowImpl({
           environmentId: threadRef.environmentId,
           state: status.state,
           isDraft,
+          provider: linkHost.kind,
+          gerritSubmittable: status.gerritSubmittable,
           ...(link.stack === null ? {} : { stack: link.stack }),
         }
       : null;
@@ -326,6 +328,7 @@ function LinkRowImpl({
               {author ? (
                 <PullRequestRowAuthor
                   actor={author}
+                  provider={linkHost.kind}
                   className="shrink-0"
                   labelClassName="max-w-28"
                 />

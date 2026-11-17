@@ -9,16 +9,21 @@ export function PullRequestActivityFilters({
   value,
   onChange,
   hiddenCount,
+  isGerrit = false,
 }: {
   readonly value: ActivityFilter;
   readonly onChange: (value: ActivityFilter) => void;
   readonly hiddenCount: number;
+  readonly isGerrit?: boolean;
 }) {
   const gt = useGT();
   const kinds = [
     { id: "all", title: gt`All activity` },
     { id: "comments", title: gt({ context: "activity filter" })`Comments` },
-    { id: "commits", title: gt({ context: "activity filter" })`Commits` },
+    {
+      id: "commits",
+      title: isGerrit ? gt`Patch sets` : gt({ context: "activity filter" })`Commits`,
+    },
   ] as const;
   return (
     <View className="mb-4 flex-row items-center justify-between gap-3">

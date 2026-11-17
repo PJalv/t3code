@@ -1,3 +1,4 @@
+import { actorDisplayName } from "@t3tools/client-runtime/source-control-clients";
 import type {
   PullRequestActivity,
   PullRequestCheck,
@@ -232,7 +233,7 @@ export function normalizedReviewState(reviewState: string | null) {
 }
 
 export function pullRequestReviewSummary(
-  pr: Pick<PullRequestDetail, "reviewers">,
+  pr: Pick<PullRequestDetail, "reviewers"> & Partial<Pick<PullRequestDetail, "provider">>,
   activity: Pick<PullRequestActivity, "comments" | "commits"> | null,
   resolve: MessageResolver = m,
 ) {
@@ -288,7 +289,9 @@ export function pullRequestReviewSummary(
     return {
       title:
         approved.length === 1 && approved[0]?.author
-          ? resolve(msg`Approved by ${{ login: approved[0].author.login }}`)
+          ? resolve(
+              msg`Approved by ${{ login: actorDisplayName(approved[0].author, pr.provider) }}`,
+            )
           : resolve(msg("Reviews approved")),
       count: resolve(
         msg`${plural(

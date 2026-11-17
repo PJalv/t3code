@@ -1,4 +1,8 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import {
+  actorDisplayName,
+  capitalizeTerm,
+  sourceControlClients,
+} from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { useGT, useMessages, select } from "gt-react-native";
 import { memo } from "react";
@@ -128,7 +132,7 @@ export const PullRequestListRow = memo(
               status.label,
               item.visibility === "private" ? gt`Private` : null,
               conflict ? conflict.label.toLowerCase() : null,
-              gt`by ${{ author: item.author?.login ?? gt`unknown author` }}`,
+              gt`by ${{ author: actorDisplayName(item.author, item.provider) ?? gt`unknown author` }}`,
               review ? review.accessibleLabel : null,
               checksSpoken,
               item.stack

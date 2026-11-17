@@ -12,6 +12,7 @@ import {
 import { msg, T, useGT, useMessages, Var, select, plural, part } from "gt-react";
 import type { ReactNode } from "react";
 import {
+  capitalizeTerm,
   sourceControlClients,
   type ChangeRequestTerminology,
 } from "@t3tools/client-runtime/source-control-clients";
@@ -145,7 +146,7 @@ export function PullRequestDetailGhost({
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}`}
@@ -180,7 +181,7 @@ export function PullRequestDetailGhost({
                     { term: changeRequestTermKind(terminology) },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )} #${{ number: seed.number }} on host`}
@@ -207,7 +208,7 @@ export function PullRequestDetailGhost({
               { term: changeRequestTermKind(terminology) },
               {
                 mr: "Merge request",
-                cr: "Change request",
+                cr: "Change",
                 other: "Pull request",
               },
             )} actions loading`}
@@ -222,7 +223,7 @@ export function PullRequestDetailGhost({
                 { term: changeRequestTermKind(terminology) },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )} panel`}
@@ -280,7 +281,7 @@ export function PullRequestDetailGhost({
                         { term: changeRequestTermKind(terminology) },
                         {
                           mr: "merge request",
-                          cr: "change request",
+                          cr: "change",
                           other: "pull request",
                         },
                       )} checkout command.`,
@@ -288,7 +289,7 @@ export function PullRequestDetailGhost({
                         { term: changeRequestTermKind(terminology) },
                         {
                           mr: "merge request",
-                          cr: "change request",
+                          cr: "change",
                           other: "pull request",
                         },
                       )} checkout command to the clipboard.`,
@@ -328,7 +329,7 @@ export function PullRequestDetailGhost({
                       { term: changeRequestTermKind(terminology) },
                       {
                         mr: "merge request",
-                        cr: "change request",
+                        cr: "change",
                         other: "pull request",
                       },
                     )} branch`}
@@ -367,7 +368,12 @@ export function PullRequestDetailGhost({
           </div>
         </div>
 
-        <PullRequestDetailTabBar tabs={tabs} value={selectedTab} inert>
+        <PullRequestDetailTabBar
+          tabs={tabs}
+          value={selectedTab}
+          label={`${capitalizeTerm(terminology.singular)} tabs`}
+          inert
+        >
           {checksPresentation ? (
             <PullRequestChecksStatusLine
               className={checksPresentation.toneClassName}
@@ -518,7 +524,7 @@ export function PullRequestConversationGhost({
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} conversation`}

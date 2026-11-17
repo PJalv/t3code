@@ -62,6 +62,7 @@ export function pullRequestActionLabel(
   const term = changeRequestTermKind(terminology);
   switch (action) {
     case "merge":
+      if (terminology.verbs?.merge) return `${terminology.verbs.merge} ${terminology.singular}`;
       return resolve(
         msg`Merge ${select(
           { term },
@@ -73,9 +74,9 @@ export function pullRequestActionLabel(
         )}`,
       );
     case "ready":
-      return resolve(msg("Mark ready for review"));
+      return terminology.verbs?.ready ?? resolve(msg("Mark ready for review"));
     case "draft":
-      return resolve(msg("Convert to draft"));
+      return terminology.verbs?.draft ?? resolve(msg("Convert to draft"));
     case "close":
       return resolve(
         msg`Close ${select(

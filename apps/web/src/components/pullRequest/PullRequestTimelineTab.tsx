@@ -4,7 +4,10 @@ import {
   resolvePullRequestReviewAnchor,
 } from "@t3tools/shared/pullRequestAnchor";
 import { holdLinkedNodeInView } from "./holdLinkedNodeInView";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import {
+  actorDisplayName,
+  sourceControlClients,
+} from "@t3tools/client-runtime/source-control-clients";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { GERRIT_CHANGE_LEVEL_PATH } from "@t3tools/contracts";
 import type {
@@ -17,7 +20,6 @@ import type {
 } from "@t3tools/contracts";
 import {
   ChevronDownIcon,
-  CircleCheckIcon,
   ExternalLinkIcon,
   FileCode2Icon,
   GitCommitHorizontalIcon,
@@ -27,13 +29,22 @@ import {
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
 
 import { m } from "~/i18n/messages";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
 import { cn } from "~/lib/utils";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { RelativeTime } from "~/components/RelativeTime";
 
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { PullRequestEditButton } from "./PullRequestEditButton";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
@@ -57,7 +68,9 @@ import { PullRequestMoreReplies } from "./PullRequestMoreReplies";
 import { PullRequestMarkdownEditor } from "./PullRequestMarkdownEditor";
 import { PullRequestReactionBar } from "./PullRequestReactions";
 import { canReactPullRequestComment } from "@t3tools/client-runtime/pull-request-reactions";
+import { PullRequestDiscussionStatus } from "./PullRequestDiscussionStatus";
 import { PullRequestResolveThreadButton } from "./PullRequestResolveThreadButton";
+import { PullRequestThreadReply } from "./PullRequestThreadReply";
 import {
   PullRequestActorAvatar,
   PullRequestDiffStat,
@@ -118,8 +131,15 @@ function TimelineBody({
   );
 }
 
+const TimelineProvider = createContext<string | undefined>(undefined);
+
 function ActorName({ actor }: { actor: PullRequestActor | null }) {
-  return <span className="font-semibold text-foreground">{actor?.login ?? "ghost"}</span>;
+  const provider = useContext(TimelineProvider);
+  return (
+    <span className="font-semibold text-foreground">
+      {actorDisplayName(actor, provider) ?? "ghost"}
+    </span>
+  );
 }
 
 function TimelineMarker({
@@ -552,12 +572,7 @@ function ReviewThreadEvent({
             </span>
           </>
         )}
-        {thread.isResolved ? (
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-success-foreground">
-            <CircleCheckIcon aria-hidden className="size-3" />
-            <T context="review thread state">Resolved</T>
-          </span>
-        ) : null}
+        <PullRequestDiscussionStatus resolved={thread.isResolved} />
         {dismissed ? (
           <span className="shrink-0 font-medium">
             <T>Review dismissed</T>
@@ -570,7 +585,7 @@ function ReviewThreadEvent({
         ) : null}
         {expanded ? null : (
           <span className="shrink-0">
-            · {event.actor?.login ?? "ghost"}
+            · {actorDisplayName(event.actor, detail.provider) ?? "ghost"}
             {replyCount > 0 ? (
               <>
                 {" "}
@@ -626,6 +641,13 @@ function ReviewThreadEvent({
               ))}
             </div>
           ) : null}
+          <PullRequestThreadReply
+            environmentId={reactions.environmentId}
+            reference={reactions.reference}
+            detail={detail}
+            thread={thread}
+            onRefresh={reactions.onRefresh}
+          />
         </>
       ) : null}
       {thread.hasMoreReplies ? (
@@ -640,16 +662,20 @@ function ReviewThreadEvent({
 function CommitEvent({
   event,
   onOpen,
+  isGerrit,
 }: {
   event: PullRequestTimelineEvent;
   onOpen: (oid: string) => void;
+  isGerrit: boolean;
 }) {
   const gt = useGT();
   return (
     <button
       type="button"
       className="group relative mb-5 block w-full cursor-pointer rounded-sm pl-12 text-left outline-none [contain-intrinsic-block-size:48px] [content-visibility:auto] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      aria-label={gt`View commit ${{ sha: event.id }}`}
+      aria-label={
+        isGerrit ? gt`View patch set ${{ sha: event.id }}` : gt`View commit ${{ sha: event.id }}`
+      }
       onClick={() => onOpen(event.id)}
     >
       <ActorTimelineMarker
@@ -680,6 +706,30 @@ function CommitEvent({
   );
 }
 
+function ReviewVoteEvent({ event }: { event: PullRequestTimelineEvent }) {
+  const gt = useGT();
+  const vote = event.comment?.vote;
+  if (vote === undefined) return null;
+  return (
+    <div className="relative mb-5 pl-12 [contain-intrinsic-block-size:48px] [content-visibility:auto]">
+      <IconMarker icon={<MessageSquareIcon className="size-4" />} />
+      <div className="py-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {event.actor ? <ActorName actor={event.actor} /> : null}
+          <span className="font-semibold text-foreground">{gt`voted`}</span>
+          <Badge variant={vote.value > 0 ? "success" : "error"}>
+            {vote.value > 0 ? "+" : "−"}
+            {Math.abs(vote.value)}
+          </Badge>
+        </div>
+        <div className="mt-0.5 text-2xs text-muted-foreground">
+          <RelativeTime timestamp={event.at} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LifecycleEvent({
   event,
   term,
@@ -688,6 +738,8 @@ function LifecycleEvent({
   term: ChangeRequestTermKind;
 }) {
   const gt = useGT();
+  // Only opened/merged/closed are lifecycle events; anything else must not read as "closed".
+  if (event.kind !== "opened" && event.kind !== "merged" && event.kind !== "closed") return null;
   const presentation =
     event.kind === "opened"
       ? {
@@ -696,7 +748,7 @@ function LifecycleEvent({
             { term },
             {
               mr: "Merge request",
-              cr: "Change request",
+              cr: "Change",
               other: "Pull request",
             },
           )} opened`,
@@ -708,7 +760,7 @@ function LifecycleEvent({
               { term },
               {
                 mr: "Merge request",
-                cr: "Change request",
+                cr: "Change",
                 other: "Pull request",
               },
             )} merged`,
@@ -719,7 +771,7 @@ function LifecycleEvent({
               { term },
               {
                 mr: "Merge request",
-                cr: "Change request",
+                cr: "Change",
                 other: "Pull request",
               },
             )} closed`,
@@ -759,6 +811,7 @@ function ReviewVerdictEvent({
   event,
   outcome,
   stale,
+  revisionKind,
   cwd,
   onOpen,
   reactions,
@@ -766,6 +819,7 @@ function ReviewVerdictEvent({
   event: PullRequestTimelineEvent;
   outcome: PullRequestReviewOutcome;
   stale: boolean;
+  revisionKind: "patch-set" | "commit";
   cwd: string;
   onOpen: OpenOnHost;
   reactions: ReactionSurface;
@@ -814,12 +868,22 @@ function ReviewVerdictEvent({
               {stale ? (
                 <>
                   <span aria-hidden>{pullRequestReviewOutcomeLabel(outcome, resolve)}</span>
-                  <span className="sr-only">{staleReviewOutcomeLabel(outcome, gt)}</span>
+                  <span className="sr-only">
+                    {revisionKind === "commit"
+                      ? staleReviewOutcomeLabel(outcome, gt)
+                      : gt`${{ outcome: pullRequestReviewOutcomeLabel(outcome, resolve) }}, before the latest ${{ revision: revisionKind === "patch-set" ? gt`patch set` : gt`commits` }}`}
+                  </span>
                 </>
               ) : (
                 pullRequestReviewOutcomeLabel(outcome, resolve)
               )}
             </SharedTooltipTrigger>
+            {event.comment?.vote ? (
+              <Badge variant={event.comment.vote.value > 0 ? "success" : "error"}>
+                {event.comment.vote.value > 0 ? "+" : "−"}
+                {Math.abs(event.comment.vote.value)}
+              </Badge>
+            ) : null}
           </h2>
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <PullRequestMetaLine className="flex-wrap text-2xs text-muted-foreground">
@@ -998,7 +1062,10 @@ export function PullRequestTimelineTab({
         />
       );
     }
-    if (event.kind === "commit") return <CommitEvent event={event} onOpen={onOpenCommit} />;
+    if (event.kind === "commit")
+      return (
+        <CommitEvent event={event} onOpen={onOpenCommit} isGerrit={detail.provider === "gerrit"} />
+      );
     const outcome = pullRequestReviewOutcome(event.reviewState);
     if (outcome !== null) {
       return (
@@ -1006,12 +1073,14 @@ export function PullRequestTimelineTab({
           event={event}
           outcome={outcome}
           stale={isPullRequestVerdictStale(event.at, newestCommitAt)}
+          revisionKind={detail.provider === "gerrit" ? "patch-set" : "commit"}
           cwd={detail.workspaceRoot}
           onOpen={openOnHost}
           reactions={reactions}
         />
       );
     }
+    if (event.comment?.vote !== undefined) return <ReviewVoteEvent event={event} />;
     return <LifecycleEvent event={event} term={term} />;
   };
 
@@ -1036,30 +1105,32 @@ export function PullRequestTimelineTab({
   // Virtualized: a large pull request has thousands of events, and mounting every one stalls
   // the page. The connector line is drawn by the content container, behind the rows.
   return (
-    <LegendList<PullRequestTimelineRow>
-      ref={(list: LegendListRef | null) => {
-        listRef.current = list;
-        scrollerRef(list?.getScrollableNode() ?? null);
-      }}
-      data={rows}
-      extraData={{ editable, reactions, newestCommitAt }}
-      keyExtractor={rowKey}
-      renderItem={renderRow}
-      estimatedItemSize={140}
-      tabIndex={-1}
-      data-workspace-focus-default
-      className="scrollbar-gutter-both h-full px-4 outline-none"
-      contentContainerClassName="relative mx-auto w-full max-w-3xl before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45"
-      ListHeaderComponent={
-        anchor !== null && targetIndex < 0 && revealUrl === undefined ? (
-          <p role="status" className="py-4 text-xs text-muted-foreground">
-            <T>The linked item is not in the loaded activity.</T>
-          </p>
-        ) : (
-          <div className="h-5" />
-        )
-      }
-      ListFooterComponent={<div className="h-5" />}
-    />
+    <TimelineProvider value={detail.provider}>
+      <LegendList<PullRequestTimelineRow>
+        ref={(list: LegendListRef | null) => {
+          listRef.current = list;
+          scrollerRef(list?.getScrollableNode() ?? null);
+        }}
+        data={rows}
+        extraData={{ editable, reactions, newestCommitAt }}
+        keyExtractor={rowKey}
+        renderItem={renderRow}
+        estimatedItemSize={140}
+        tabIndex={-1}
+        data-workspace-focus-default
+        className="scrollbar-gutter-both h-full px-4 outline-none"
+        contentContainerClassName="relative mx-auto w-full max-w-3xl before:absolute before:bottom-10 before:left-[15px] before:top-6 before:w-px before:bg-border/45"
+        ListHeaderComponent={
+          anchor !== null && targetIndex < 0 && revealUrl === undefined ? (
+            <p role="status" className="py-4 text-xs text-muted-foreground">
+              <T>The linked item is not in the loaded activity.</T>
+            </p>
+          ) : (
+            <div className="h-5" />
+          )
+        }
+        ListFooterComponent={<div className="h-5" />}
+      />
+    </TimelineProvider>
   );
 }
