@@ -40,6 +40,7 @@ it("groups the commits-behind count in the app language, not the browser's", asy
       <I18nProvider>
         <PullRequestBaseBranch
           baseBranch="main"
+          terminology="pull request"
           freshness={{ behindBy: 1234, methods: [] }}
           stacked={false}
           pending={false}
