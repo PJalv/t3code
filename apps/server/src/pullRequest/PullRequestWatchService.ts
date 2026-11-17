@@ -70,6 +70,7 @@ export class PullRequestWatchService extends Context.Service<
         readonly state?: "merged" | "closed";
         /** CI as the start read saw it. Checks that already passed never wake the watch. */
         readonly checksState?: PullRequestChecksState;
+        readonly ownAccountCommentsIgnored: boolean;
       },
       | PullRequestWatchFailedError
       | PullRequestWatchFromSubagentError
@@ -149,6 +150,7 @@ const make = Effect.gen(function* () {
       watching: false,
       wasWatching,
       state,
+      ownAccountCommentsIgnored: true,
     });
     // A closed snapshot still gets a read below, since the PR may have reopened.
     if (watching && before?.snapshot?.state === "merged") return alreadyEnded("merged");
@@ -180,7 +182,12 @@ const make = Effect.gen(function* () {
     }
     if (watching && (stoppedBy.get(callKey) ?? 0) > call) {
       const current = yield* requireThread(thread.id);
-      return { ...target, watching: watchedLink(current)?.watch !== undefined, wasWatching };
+      return {
+        ...target,
+        watching: watchedLink(current)?.watch !== undefined,
+        wasWatching,
+        ownAccountCommentsIgnored: true,
+      };
     }
     // Clients stop watches without this service, so the engine refuses the start when the link
     // was stopped since this call looked, unless by an earlier stop from this service.
@@ -226,6 +233,7 @@ const make = Effect.gen(function* () {
       watching: watchedLink(after)?.watch !== undefined,
       wasWatching,
       ...(checksStateAtStart !== undefined && { checksState: checksStateAtStart }),
+      ownAccountCommentsIgnored: true,
     };
   }, Effect.scoped);
 

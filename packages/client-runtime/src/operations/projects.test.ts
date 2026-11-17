@@ -11,10 +11,21 @@ import {
   getCloneDirectoryPath,
   normalizePastedCloneUrl,
   resolveAddProjectEnvironment,
+  sortAddProjectProviderSources,
 } from "./projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
 
 describe("add project shared logic", () => {
+  it("offers Gerrit when it is configured or turned on", () => {
+    const ready = () => ({ ready: true, hint: null });
+    expect(sortAddProjectProviderSources(ready, {}, true)).toEqual(["gerrit", "github"]);
+    expect(sortAddProjectProviderSources(ready, { gerrit: false }, true)).toEqual(["github"]);
+    expect(sortAddProjectProviderSources(ready, { gerrit: true }, false)).toEqual([
+      "gerrit",
+      "github",
+    ]);
+  });
+
   it("routes owner/repository shorthand to GitHub over HTTPS", () => {
     expect(normalizePastedCloneUrl("imputnet/helium")).toBe(
       "https://github.com/imputnet/helium.git",

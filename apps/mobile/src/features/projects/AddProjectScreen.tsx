@@ -138,6 +138,7 @@ interface EnvironmentOption {
   readonly ghqCloneLayout: boolean;
   readonly offeredSourceControlProviders: OfferedSourceControlProviders | undefined;
   readonly isPinned: boolean;
+  readonly gerritConfigured: boolean;
 }
 
 const environmentBaseOrder = Order.mapInput(
@@ -508,6 +509,7 @@ function useEnvironmentOptions(
         ghqCloneLayout: config?.settings.ghqCloneLayout === true,
         offeredSourceControlProviders: config?.settings.offeredSourceControlProviders,
         isPinned: runtime?.isPinned ?? false,
+        gerritConfigured: Object.keys(config?.settings.gerritConnections ?? {}).length > 0,
       };
     });
     return Arr.sort(
@@ -752,6 +754,7 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
                 ...sortAddProjectProviderSources(
                   readiness,
                   selectedEnvironment.offeredSourceControlProviders,
+                  selectedEnvironment.gerritConfigured,
                 ),
               ] as AddProjectRemoteSource[]
             ).map((candidate) => (
