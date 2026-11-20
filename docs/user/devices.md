@@ -21,6 +21,30 @@ Devices run on the environment's server machine (or an SSH/Simlock device host):
 
 Restart the environment server after installing SDK tools or changing `PATH` / `SERVE_EMU_FFMPEG`.
 
+Choose **3D view** to inspect supported devices while the live screen stays
+interactive. On iPhone Duo, use the fold and stance controls to change its
+physical pose, or pinch over the device to adjust the hinge. Turning the model
+to the other screen switches the live display and touch input to that screen.
+**Restore 3D view** returns the device to a screen-facing position.
+On supported Android foldables, use **Fold device** and **Unfold device** beside
+the screen to change its posture in either view.
+On Android, Ctrl-based editing shortcuts such as `Ctrl+A` go to the device app.
+`Ctrl+C` and `Ctrl+X` use Android's clipboard. `Ctrl+V`, or `Cmd+V` on a Mac,
+inserts text from your computer's clipboard. Android's clipboard is not synced
+back to your computer, so copying inside the device does not change what you
+paste on the computer or through the Device panel.
+
+## Tools
+
+The toolbar's **Tools** button opens a drawer for the open device. It shows the
+foreground app, and lets you switch light and dark mode, change text size,
+flip accessibility settings, overlay the accessibility element frames on the
+screen, set a fake location, and grant or revoke app permissions. iOS also
+exposes Liquid Glass, color filters, VoiceOver, and sending a test push
+notification; Android adds orientation and toggling the network. The drawer
+only shows what the platform can do, and every control reflects the value read
+back from the device after a change.
+
 ## Agents and devices
 
 Enable **Settings → Devices → Agents can use devices** so agents can drive devices through `agent-device` (restart existing agent sessions after enabling). First iOS tap builds a small test runner once per server (~2 minutes).
