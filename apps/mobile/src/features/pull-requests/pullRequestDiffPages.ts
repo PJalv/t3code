@@ -138,7 +138,7 @@ export function combinePullRequestDiffPages(
               { term: changeRequestTermKind(terminology) },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )} on its provider to see the full changes.`,

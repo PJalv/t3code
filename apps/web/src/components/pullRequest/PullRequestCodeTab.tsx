@@ -1031,7 +1031,7 @@ function PullRequestCodeTab({
                 .join(",")}:${metadata.threads
                 .map(
                   (thread) =>
-                    `${thread.id}:${thread.isResolved ? "r" : ""}:${
+                    `${thread.id}:${thread.isResolved ? "r" : ""}:${thread.isDraft ? "d" : ""}:${
                       thread.isOutdated ? "o" : ""
                     }:${thread.comments
                       .map(
@@ -1386,7 +1386,7 @@ function PullRequestCodeTab({
       thread={thread}
       provider={detail.provider}
       workspaceRoot={detail.workspaceRoot}
-      canReply={review.reply}
+      canReply={review.reply && !thread.isDraft}
       canResolve={review.resolve && canResolvePullRequestThread(detail, thread)}
       canReact={detail.capabilities.reactions === true}
       environmentId={environmentId}
@@ -1415,14 +1415,15 @@ function PullRequestCodeTab({
         }
         return result.value;
       }}
-      onReply={(body) =>
-        runThreadCommand(m(msg("Reply could not be posted")), () =>
+      onReply={async (body) => {
+        if (!review.reply || thread.isDraft) return false;
+        return runThreadCommand(m(msg("Reply could not be posted")), () =>
           replyToThread({
             environmentId,
             input: { ...reference, threadId: thread.id, body },
           }),
-        )
-      }
+        );
+      }}
       canEditComment={(comment) =>
         canEditPullRequestComment(detail, {
           author: comment.author,
@@ -2080,7 +2081,7 @@ function PullRequestCodeTab({
                 { term },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )} has no file changes.`
@@ -2241,7 +2242,7 @@ function PullRequestCodeTab({
                 { term },
                 {
                   mr: "Merge request",
-                  cr: "Change request",
+                  cr: "Change",
                   other: "Pull request",
                 },
               )} #${{ number: detail.number }} files`}

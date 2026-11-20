@@ -114,7 +114,7 @@ export function PullRequestTitleEditor({
           { term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest) },
           {
             mr: "Merge request",
-            cr: "Change request",
+            cr: "Change",
             other: "Pull request",
           },
         )} title`}

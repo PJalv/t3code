@@ -47,7 +47,7 @@ export function usePullRequestAction(params: PullRequestParams, pr: PullRequestD
           { term: changeRequestTermKind(sourceControlClients.get(pr?.provider).changeRequest) },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )}`,
@@ -77,7 +77,7 @@ export function usePullRequestAction(params: PullRequestParams, pr: PullRequestD
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} without merging its changes?`,

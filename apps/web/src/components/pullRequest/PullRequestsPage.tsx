@@ -1577,7 +1577,7 @@ export function PullRequestsPage() {
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} link.`,
@@ -1585,7 +1585,7 @@ export function PullRequestsPage() {
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} link to the clipboard.`,
@@ -1597,7 +1597,7 @@ export function PullRequestsPage() {
             { term: changeRequestTermKind(terminology) },
             {
               mr: "MR",
-              cr: "change request",
+              cr: "change",
               other: "PR",
             },
           )} link`,

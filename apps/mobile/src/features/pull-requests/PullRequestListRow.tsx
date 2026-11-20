@@ -1,6 +1,5 @@
 import {
   actorDisplayName,
-  capitalizeTerm,
   sourceControlClients,
 } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
@@ -124,7 +123,7 @@ export const PullRequestListRow = memo(
                 },
                 {
                   mr: "Merge request",
-                  cr: "Change request",
+                  cr: "Change",
                   other: "Pull request",
                 },
               )} ${{ number: item.number }}`,

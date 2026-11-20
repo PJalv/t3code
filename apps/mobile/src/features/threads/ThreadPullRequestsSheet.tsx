@@ -48,7 +48,7 @@ export function ThreadPullRequestsSheet(
     { term },
     {
       mr: "Linked merge requests",
-      cr: "Linked change requests",
+      cr: "Linked changes",
       other: "Linked pull requests",
     },
   )}`;
@@ -92,7 +92,7 @@ export function ThreadPullRequestsSheet(
               { term },
               {
                 mr: "No linked merge requests.",
-                cr: "No linked change requests.",
+                cr: "No linked changes.",
                 other: "No linked pull requests.",
               },
             )}`}
@@ -115,7 +115,7 @@ export function ThreadPullRequestsSheet(
                     { term },
                     {
                       mr: "Link merge request",
-                      cr: "Link change request",
+                      cr: "Link change",
                       other: "Link pull request",
                     },
                   )}`,

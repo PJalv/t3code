@@ -182,7 +182,7 @@ export function PullRequestThreadDialog({
               { term },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )} thread.`,
@@ -208,7 +208,7 @@ export function PullRequestThreadDialog({
           { term },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )} URL, checkout command, or enter 123 / #123.`
@@ -217,7 +217,7 @@ export function PullRequestThreadDialog({
             { term },
             {
               mr: "merge request",
-              cr: "change request",
+              cr: "change",
               other: "pull request",
             },
           )} URL, checkout command, 123, or #123.`
@@ -251,7 +251,7 @@ export function PullRequestThreadDialog({
               { term },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )}`}
@@ -261,7 +261,7 @@ export function PullRequestThreadDialog({
               { term },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )}, then create the draft thread in the main repo or in a dedicated worktree.`}
@@ -274,14 +274,14 @@ export function PullRequestThreadDialog({
                 { term },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )}`}
             </span>
             <Input
               ref={referenceInputRef}
-              placeholder={gt`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} URL, checkout command, or #42`}
+              placeholder={gt`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} URL, checkout command, or #42`}
               value={reference}
               onChange={(event) => {
                 setReferenceDirty(true);
@@ -337,7 +337,7 @@ export function PullRequestThreadDialog({
                 { term },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )}...`}

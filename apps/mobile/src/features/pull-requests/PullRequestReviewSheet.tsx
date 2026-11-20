@@ -290,7 +290,7 @@ export function PullRequestReviewSheet({
             },
             {
               mr: "merge request",
-              cr: "change request",
+              cr: "change",
               other: "pull request",
             },
           )}. Your drafts are kept here.`}

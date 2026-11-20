@@ -122,7 +122,7 @@ export function PullRequestCheckoutMenu({
           <>
             <T>
               Check out this{" "}
-              <Select value={term} mr="merge request" cr="change request">
+              <Select value={term} mr="merge request" cr="change">
                 pull request
               </Select>
             </T>

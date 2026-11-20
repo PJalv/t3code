@@ -200,7 +200,13 @@ function EnvironmentCloneToasts({ environmentId }: { environmentId: EnvironmentI
           ? m(msg`Cancelled cloning ${{ name }}`)
           : m(msg`Failed to clone ${{ name }}`),
         description: clone.recoveryRequired
-          ? `Publication may have completed. Inspect ${clone.recoveryPaths?.join(", ") || "the private attempt"} and ${clone.destinationPath}. Do not retry or delete either path.`
+          ? clone.recoveryPaths?.length
+            ? m(
+                msg`Publication may have completed. Inspect ${{ paths: clone.recoveryPaths.join(", ") }} and ${{ destination: clone.destinationPath }}. Do not retry or delete either path.`,
+              )
+            : m(
+                msg`Publication may have completed. Inspect the private attempt and ${{ destination: clone.destinationPath }}. Do not retry or delete either path.`,
+              )
           : cancelled
             ? (clone.recoveryPath ?? clone.destinationPath)
             : (clone.error ?? m(msg("The clone failed."))),

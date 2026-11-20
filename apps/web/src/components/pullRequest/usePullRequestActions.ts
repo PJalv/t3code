@@ -93,7 +93,7 @@ const actionSuccessLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "Merge request",
-        cr: "Change request",
+        cr: "Change",
         other: "Pull request",
       },
     )} closed`,
@@ -103,7 +103,7 @@ const actionSuccessLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "Merge request",
-        cr: "Change request",
+        cr: "Change",
         other: "Pull request",
       },
     )} reopened`,
@@ -116,7 +116,7 @@ const actionSuccessLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )} opened`,
@@ -131,7 +131,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )}`,
@@ -143,7 +143,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )}`,
@@ -153,7 +153,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )}`,
@@ -166,7 +166,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )}`,
@@ -205,7 +205,7 @@ const actionFailureHints = (term: ChangeRequestTermKind): Record<PullRequestActi
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )} was merged on the host.`,
@@ -509,7 +509,7 @@ export function usePullRequestHandoffs({
                 { term: changeRequestTermKind(terminology) },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )} is in the composer. Type your question, then send.`,
@@ -534,7 +534,7 @@ export function usePullRequestHandoffs({
           { term: changeRequestTermKind(terminology) },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )} checkout...`,
@@ -592,7 +592,7 @@ export function usePullRequestHandoffs({
             { term: changeRequestTermKind(terminology) },
             {
               mr: "merge request",
-              cr: "change request",
+              cr: "change",
               other: "pull request",
             },
           )} checkout`,
@@ -617,7 +617,7 @@ export function usePullRequestHandoffs({
                         { term: changeRequestTermKind(terminology) },
                         {
                           mr: "merge request",
-                          cr: "change request",
+                          cr: "change",
                           other: "pull request",
                         },
                       )}'s branch, with a thread open on it.`,
@@ -627,7 +627,7 @@ export function usePullRequestHandoffs({
                         { term: changeRequestTermKind(terminology) },
                         {
                           mr: "merge request",
-                          cr: "change request",
+                          cr: "change",
                           other: "pull request",
                         },
                       )} is in its own worktree, with a thread open on it.`,

@@ -450,7 +450,7 @@ export function ComposerContextSheet(props: {
                     { term },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )}`,
@@ -465,7 +465,7 @@ export function ComposerContextSheet(props: {
                 { term },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )}`}
@@ -486,7 +486,7 @@ export function ComposerContextSheet(props: {
               { term },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )}`}

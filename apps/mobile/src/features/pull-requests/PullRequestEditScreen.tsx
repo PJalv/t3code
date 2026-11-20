@@ -87,7 +87,7 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
                 { term },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )}.`;
@@ -167,7 +167,7 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
                 { term },
                 {
                   mr: "Merge request",
-                  cr: "Change request",
+                  cr: "Change",
                   other: "Pull request",
                 },
               )} title`
@@ -176,7 +176,7 @@ export function PullRequestEditScreen({ route }: StaticScreenProps<PullRequestEd
                   { term },
                   {
                     mr: "Merge request",
-                    cr: "Change request",
+                    cr: "Change",
                     other: "Pull request",
                   },
                 )} description`

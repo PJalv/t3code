@@ -62,39 +62,42 @@ export function pullRequestActionLabel(
   const term = changeRequestTermKind(terminology);
   switch (action) {
     case "merge":
-      if (terminology.verbs?.merge) return `${terminology.verbs.merge} ${terminology.singular}`;
+      if (term === "cr") return resolve(msg("Submit change"));
       return resolve(
         msg`Merge ${select(
           { term },
           {
             mr: "merge request",
-            cr: "change request",
             other: "pull request",
           },
         )}`,
       );
     case "ready":
-      return terminology.verbs?.ready ?? resolve(msg("Mark ready for review"));
+      return term === "cr"
+        ? resolve(msg("Ready for review"))
+        : resolve(msg("Mark ready for review"));
     case "draft":
-      return terminology.verbs?.draft ?? resolve(msg("Convert to draft"));
+      return term === "cr"
+        ? resolve(msg("Mark work in progress"))
+        : resolve(msg("Convert to draft"));
     case "close":
+      if (term === "cr") return resolve(msg("Abandon change"));
       return resolve(
         msg`Close ${select(
           { term },
           {
             mr: "merge request",
-            cr: "change request",
             other: "pull request",
           },
         )}`,
       );
     case "reopen":
+      if (term === "cr") return resolve(msg("Restore change"));
       return resolve(
         msg`Reopen ${select(
           { term },
           {
             mr: "merge request",
-            cr: "change request",
             other: "pull request",
           },
         )}`,
@@ -111,7 +114,7 @@ export function pullRequestActionLabel(
           { term },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )}`,
@@ -202,7 +205,7 @@ export function mergeUnavailableReason(
         { term },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} has been merged.`,
@@ -213,7 +216,7 @@ export function mergeUnavailableReason(
         { term },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} before merging.`,
@@ -227,7 +230,7 @@ export function mergeUnavailableReason(
         { term },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}.`,

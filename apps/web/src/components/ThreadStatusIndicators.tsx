@@ -267,7 +267,7 @@ function stackBadgeLabel(
               { term },
               {
                 mr: "merge requests",
-                cr: "change requests",
+                cr: "changes",
                 other: "pull requests",
               },
             )}, open`,
@@ -275,7 +275,7 @@ function stackBadgeLabel(
               { term },
               {
                 mr: "merge requests",
-                cr: "change requests",
+                cr: "changes",
                 other: "pull requests",
               },
             )}, open`,
@@ -291,7 +291,7 @@ function stackBadgeLabel(
               { term },
               {
                 mr: "merge requests",
-                cr: "change requests",
+                cr: "changes",
                 other: "pull requests",
               },
             )}, draft`,
@@ -299,7 +299,7 @@ function stackBadgeLabel(
               { term },
               {
                 mr: "merge requests",
-                cr: "change requests",
+                cr: "changes",
                 other: "pull requests",
               },
             )}, draft`,
@@ -315,7 +315,7 @@ function stackBadgeLabel(
               { term },
               {
                 mr: "merge requests",
-                cr: "change requests",
+                cr: "changes",
                 other: "pull requests",
               },
             )}, closed`,
@@ -323,7 +323,7 @@ function stackBadgeLabel(
               { term },
               {
                 mr: "merge requests",
-                cr: "change requests",
+                cr: "changes",
                 other: "pull requests",
               },
             )}, closed`,
@@ -339,7 +339,7 @@ function stackBadgeLabel(
               { term },
               {
                 mr: "merge requests",
-                cr: "change requests",
+                cr: "changes",
                 other: "pull requests",
               },
             )}, merged`,
@@ -347,7 +347,7 @@ function stackBadgeLabel(
               { term },
               {
                 mr: "merge requests",
-                cr: "change requests",
+                cr: "changes",
                 other: "pull requests",
               },
             )}, merged`,
@@ -416,38 +416,30 @@ function prStatusLabels(
   switch (state) {
     case "open":
       return {
-        label: resolve(
-          msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} open`,
-        ),
+        label: resolve(msg`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} open`),
         tooltipLead: resolve(
-          msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} #${{ number }} - Open`,
+          msg`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} #${{ number }} - Open`,
         ),
       };
     case "draft":
       return {
-        label: resolve(
-          msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} draft`,
-        ),
+        label: resolve(msg`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} draft`),
         tooltipLead: resolve(
-          msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} #${{ number }} - Draft`,
+          msg`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} #${{ number }} - Draft`,
         ),
       };
     case "closed":
       return {
-        label: resolve(
-          msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} closed`,
-        ),
+        label: resolve(msg`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} closed`),
         tooltipLead: resolve(
-          msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} #${{ number }} - Closed`,
+          msg`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} #${{ number }} - Closed`,
         ),
       };
     case "merged":
       return {
-        label: resolve(
-          msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} merged`,
-        ),
+        label: resolve(msg`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} merged`),
         tooltipLead: resolve(
-          msg`${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} #${{ number }} - Merged`,
+          msg`${select({ term }, { mr: "MR", cr: "change", other: "PR" })} #${{ number }} - Merged`,
         ),
       };
   }
@@ -491,7 +483,7 @@ function resolveThreadPullRequestBadgePresentation(
         { term: changeRequestTermKind(terminology) },
         {
           mr: "MR",
-          cr: "change request",
+          cr: "change",
           other: "PR",
         },
       )} #${{ number }}, status pending`,
@@ -1188,7 +1180,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
             { term: changeRequestTermKind(changeRequestTerminologyForUrl(pendingLink.url)) },
             {
               mr: "MR",
-              cr: "change request",
+              cr: "change",
               other: "PR",
             },
           )} #${{ number: pendingLink.number }}, status pending`}

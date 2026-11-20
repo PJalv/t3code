@@ -226,7 +226,7 @@ export function PullRequestMergeControls(props: {
                           { term: changeRequestTermKind(terminology) },
                           {
                             mr: "merge request",
-                            cr: "change request",
+                            cr: "change",
                             other: "pull request",
                           },
                         )} changed. Refresh before merging.`,
@@ -272,7 +272,7 @@ export function PullRequestMergeControls(props: {
               { term: changeRequestTermKind(terminology) },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )}?`
@@ -318,7 +318,7 @@ export function PullRequestMergeControls(props: {
                   { term: changeRequestTermKind(terminology) },
                   {
                     mr: "merge request",
-                    cr: "change request",
+                    cr: "change",
                     other: "pull request",
                   },
                 )}.`

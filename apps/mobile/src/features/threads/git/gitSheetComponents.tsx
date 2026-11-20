@@ -105,7 +105,7 @@ export function statusSummary(
           { term },
           {
             mr: part`MR #${{ number: gitStatus.pr.number }} open`,
-            cr: part`change request #${{ number: gitStatus.pr.number }} open`,
+            cr: part`change #${{ number: gitStatus.pr.number }} open`,
             other: part`PR #${{ number: gitStatus.pr.number }} open`,
           },
         )}`,

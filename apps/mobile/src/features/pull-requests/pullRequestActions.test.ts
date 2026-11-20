@@ -4,10 +4,12 @@ import {
   allowedMergeMethods,
   canPerformPullRequestAction,
   mergeUnavailableReason,
+  pullRequestActionLabel,
   resolveMergeMethod,
 } from "./pullRequestActions";
 
 const GITHUB = sourceControlClients.get("github").changeRequest;
+const GERRIT = sourceControlClients.get("gerrit").changeRequest;
 
 import type { PullRequestAction } from "@t3tools/contracts";
 
@@ -72,5 +74,12 @@ describe("mobile pull request actions", () => {
         "rebase",
       ),
     ).toBe("merge");
+  });
+
+  it("uses Gerrit's own verbs for a change", () => {
+    expect(pullRequestActionLabel("merge", GERRIT)).toBe("Submit change");
+    expect(pullRequestActionLabel("close", GERRIT)).toBe("Abandon change");
+    expect(pullRequestActionLabel("reopen", GERRIT)).toBe("Restore change");
+    expect(pullRequestActionLabel("revert", GERRIT)).toBe("Create revert change");
   });
 });

@@ -198,7 +198,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )}`,
@@ -210,7 +210,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )}`,
@@ -220,7 +220,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )}`,
@@ -233,7 +233,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )}`,
@@ -274,7 +274,7 @@ const actionFailureHints = (term: ChangeRequestTermKind): Record<PullRequestActi
       { term },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )} was merged on the host.`,
@@ -672,7 +672,7 @@ export function PullRequestDetailPanel({
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} reference.`,
@@ -680,7 +680,7 @@ export function PullRequestDetailPanel({
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} reference to the clipboard.`,
@@ -1015,7 +1015,7 @@ export function PullRequestDetailPanel({
             { term: changeRequestTermKind(terminology) },
             {
               mr: "merge request",
-              cr: "change request",
+              cr: "change",
               other: "pull request",
             },
           )} opened`,
@@ -1119,7 +1119,7 @@ export function PullRequestDetailPanel({
                   { term: changeRequestTermKind(terminology) },
                   {
                     mr: "merge request",
-                    cr: "change request",
+                    cr: "change",
                     other: "pull request",
                   },
                 )} is in the composer. Type your question, then send.`,
@@ -1166,7 +1166,7 @@ export function PullRequestDetailPanel({
                 { term: changeRequestTermKind(terminology) },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )} is in the composer. Type your question, then send.`,
@@ -1225,7 +1225,7 @@ export function PullRequestDetailPanel({
           { term: changeRequestTermKind(terminology) },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )} checkout...`,
@@ -1286,7 +1286,7 @@ export function PullRequestDetailPanel({
             { term: changeRequestTermKind(terminology) },
             {
               mr: "merge request",
-              cr: "change request",
+              cr: "change",
               other: "pull request",
             },
           )} checkout`,
@@ -1311,7 +1311,7 @@ export function PullRequestDetailPanel({
                         { term: changeRequestTermKind(terminology) },
                         {
                           mr: "merge request",
-                          cr: "change request",
+                          cr: "change",
                           other: "pull request",
                         },
                       )}'s branch, with a thread open on it.`,
@@ -1321,7 +1321,7 @@ export function PullRequestDetailPanel({
                         { term: changeRequestTermKind(terminology) },
                         {
                           mr: "merge request",
-                          cr: "change request",
+                          cr: "change",
                           other: "pull request",
                         },
                       )} is in its own worktree, with a thread open on it.`,
@@ -1541,7 +1541,7 @@ export function PullRequestDetailPanel({
               { term: changeRequestTermKind(terminology) },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )} activity`,

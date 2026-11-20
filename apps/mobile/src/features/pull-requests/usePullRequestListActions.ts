@@ -93,7 +93,7 @@ export function usePullRequestListActions(
               { term: changeRequestTermKind(terminology) },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )}.`,
@@ -113,7 +113,7 @@ export function usePullRequestListActions(
             { term: changeRequestTermKind(terminology) },
             {
               mr: "merge request",
-              cr: "change request",
+              cr: "change",
               other: "pull request",
             },
           )}.`,
@@ -139,7 +139,7 @@ export function usePullRequestListActions(
           { term: changeRequestTermKind(terminology) },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )}`,
@@ -197,7 +197,7 @@ export function usePullRequestListActions(
           { term: changeRequestTermKind(terminology) },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )}`,

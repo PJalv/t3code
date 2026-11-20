@@ -26,7 +26,7 @@ export function PullRequestReadStatus(props: {
         { term: changeRequestTermKind(props.terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}`}

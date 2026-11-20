@@ -170,8 +170,23 @@ export function PullRequestActionsMenu({
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const inlineConfirm = useInlineActionConfirm(pullRequestKey);
   const actionPending = pendingAction !== null;
+  const term = changeRequestTermKind(terminology);
   const mergeLabel = terminology.verbs?.merge ?? "Merge";
-  const closeLabel = terminology.verbs?.close ?? "Close";
+  const mergeNowLabel =
+    term === "cr"
+      ? inlineConfirm.isArmed("merge")
+        ? gt`Confirm submit?`
+        : gt`Submit now`
+      : inlineConfirm.isArmed("merge")
+        ? gt`Confirm ${{ action: mergeLabel.toLowerCase() }}?`
+        : gt`${{ action: mergeLabel }} now`;
+  const closeLabel = inlineConfirm.isArmed("close")
+    ? term === "cr"
+      ? gt`Confirm abandon?`
+      : gt`Confirm close?`
+    : term === "cr"
+      ? gt`Abandon change`
+      : gt`Close ${select({ term }, { mr: "merge request", other: "pull request" })}`;
   const maintainerEditsHintId = useId();
   const updatePullRequest = useAtomCommand(pullRequestEnvironment.update, {
     reportFailure: false,
@@ -225,11 +240,11 @@ export function PullRequestActionsMenu({
                     ? gt`Refreshing ${select(
                         { term: changeRequestTermKind(terminology) },
                         { mr: "merge request", cr: "change", other: "pull request" },
-                    )}`
+                      )}`
                     : gt`More ${select(
                         { term: changeRequestTermKind(terminology) },
-                        { mr: "merge request", cr: "change request", other: "pull request" },
-                    )} actions`
+                        { mr: "merge request", cr: "change", other: "pull request" },
+                      )} actions`
                 }
                 size="icon-xs"
                 variant="ghost-muted"
@@ -248,11 +263,11 @@ export function PullRequestActionsMenu({
             ? gt`Refreshing ${select(
                 { term: changeRequestTermKind(terminology) },
                 { mr: "merge request", cr: "change", other: "pull request" },
-            )}`
+              )}`
             : gt`More ${select(
                 { term: changeRequestTermKind(terminology) },
-                { mr: "merge request", cr: "change request", other: "pull request" },
-            )} actions`
+                { mr: "merge request", cr: "change", other: "pull request" },
+              )} actions`
         }
       />
       <MenuPopup align="end" side="bottom">
@@ -278,7 +293,7 @@ export function PullRequestActionsMenu({
                     { term: changeRequestTermKind(terminology) },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )} to this thread's composer.`
@@ -286,7 +301,7 @@ export function PullRequestActionsMenu({
                     { term: changeRequestTermKind(terminology) },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )} you mean.`}
@@ -303,7 +318,7 @@ export function PullRequestActionsMenu({
                     { term: changeRequestTermKind(terminology) },
                     {
                       mr: "MR",
-                      cr: "change request",
+                      cr: "change",
                       other: "PR",
                     },
                   )}`}
@@ -380,25 +395,21 @@ export function PullRequestActionsMenu({
                   <PullRequestGlyph.draft className="size-3.5" />
                 )}
                 {detail.isDraft
-                  ? (terminology.verbs?.ready ?? gt`Ready for review`)
-                  : (terminology.verbs?.draft ?? gt`Convert to draft`)}
+                  ? gt`Ready for review`
+                  : term === "cr"
+                    ? gt`Mark work in progress`
+                    : gt`Convert to draft`}
               </MenuItem>
             ) : null}
             {showsMergeNow ? (
               <MenuItem
                 closeOnClick={inlineConfirm.isArmed("merge")}
-                aria-label={
-                  inlineConfirm.isArmed("merge")
-                    ? gt`Confirm ${{ action: mergeLabel.toLowerCase() }}?`
-                    : gt`${{ action: mergeLabel }} now`
-                }
+                aria-label={mergeNowLabel}
                 disabled={actionPending}
                 {...inlineConfirm.props("merge", () => void perform("merge", selectedMergeMethod))}
               >
                 <PullRequestGlyph.merged className="size-3.5" />
-                {inlineConfirm.isArmed("merge")
-                  ? gt`Confirm ${{ action: mergeLabel.toLowerCase() }}?`
-                  : gt`${{ action: mergeLabel }} now`}
+                {mergeNowLabel}
               </MenuItem>
             ) : null}
             {autoMergeArmed && can("disable-auto-merge") ? (
@@ -471,7 +482,7 @@ export function PullRequestActionsMenu({
                   { term: changeRequestTermKind(terminology) },
                   {
                     mr: "MR",
-                    cr: "change request",
+                    cr: "change",
                     other: "PR",
                   },
                 )} link`,
@@ -494,7 +505,7 @@ export function PullRequestActionsMenu({
                   { term: changeRequestTermKind(terminology) },
                   {
                     mr: "MR",
-                    cr: "change request",
+                    cr: "change",
                     other: "PR",
                   },
                 )} number`,
@@ -505,7 +516,7 @@ export function PullRequestActionsMenu({
           <CopyIcon className="size-3.5" />
           <T>
             Copy{" "}
-            <Select value={changeRequestTermKind(terminology)} mr="MR" cr="change request">
+            <Select value={changeRequestTermKind(terminology)} mr="MR" cr="change">
               PR
             </Select>{" "}
             number
@@ -519,33 +530,13 @@ export function PullRequestActionsMenu({
             <MenuSeparator />
             <MenuItem
               closeOnClick={inlineConfirm.isArmed("close")}
-              aria-label={
-                inlineConfirm.isArmed("close")
-                  ? (terminology.verbs?.close
-                    ? gt`Confirm ${{ action: closeLabel.toLowerCase() }}?`
-                    : gt`Confirm close?`)
-                  : terminology.verbs?.close
-                    ? `${closeLabel} ${terminology.singular}`
-                    : gt`Close ${select(
-                      { term: changeRequestTermKind(terminology) },
-                      { mr: "merge request", cr: "change request", other: "pull request" },
-                    )}`
-              }
+              aria-label={closeLabel}
               variant="destructive"
               disabled={actionPending}
               {...inlineConfirm.props("close", () => void perform("close"))}
             >
               <PullRequestGlyph.closed className="size-3.5" />
-              {inlineConfirm.isArmed("close")
-                ? (terminology.verbs?.close
-                    ? gt`Confirm ${{ action: closeLabel.toLowerCase() }}?`
-                    : gt`Confirm close?`)
-                : terminology.verbs?.close
-                  ? `${closeLabel} ${terminology.singular}`
-                  : gt`Close ${select(
-                      { term: changeRequestTermKind(terminology) },
-                      { mr: "merge request", cr: "change request", other: "pull request" },
-                    )}`}
+              {closeLabel}
             </MenuItem>
           </>
         ) : detail.state === "closed" && can("reopen") ? (
@@ -553,16 +544,12 @@ export function PullRequestActionsMenu({
             <MenuSeparator />
             <MenuItem disabled={actionPending} onClick={() => void perform("reopen")}>
               <PullRequestGlyph.reopen className="size-3.5" />
-              {terminology.verbs?.reopen ? (
-                `${terminology.verbs.reopen} ${terminology.singular}`
+              {term === "cr" ? (
+                <T>Restore change</T>
               ) : (
                 <T>
                   Reopen{" "}
-                  <Select
-                    value={changeRequestTermKind(terminology)}
-                    mr="merge request"
-                    cr="change request"
-                  >
+                  <Select value={term} mr="merge request">
                     pull request
                   </Select>
                 </T>

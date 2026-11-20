@@ -346,7 +346,7 @@ export function PullRequestStackMenu({
                       { term: changeRequestTermKind(terminology) },
                       {
                         mr: "merge request",
-                        cr: "change request",
+                        cr: "change",
                         other: "pull request",
                       },
                     )})`,
@@ -354,7 +354,7 @@ export function PullRequestStackMenu({
                       { term: changeRequestTermKind(terminology) },
                       {
                         mr: "merge requests",
-                        cr: "change requests",
+                        cr: "changes",
                         other: "pull requests",
                       },
                     )})`,
@@ -380,7 +380,7 @@ export function PullRequestStackMenu({
                         { term: changeRequestTermKind(terminology) },
                         {
                           mr: "merge request",
-                          cr: "change request",
+                          cr: "change",
                           other: "pull request",
                         },
                       )}?`,
@@ -388,7 +388,7 @@ export function PullRequestStackMenu({
                         { term: changeRequestTermKind(terminology) },
                         {
                           mr: "merge requests",
-                          cr: "change requests",
+                          cr: "changes",
                           other: "pull requests",
                         },
                       )}?`,
@@ -402,7 +402,7 @@ export function PullRequestStackMenu({
                           { term: changeRequestTermKind(terminology) },
                           {
                             mr: "merge request",
-                            cr: "change request",
+                            cr: "change",
                             other: "pull request",
                           },
                         )}?`,
@@ -410,7 +410,7 @@ export function PullRequestStackMenu({
                           { term: changeRequestTermKind(terminology) },
                           {
                             mr: "merge requests",
-                            cr: "change requests",
+                            cr: "changes",
                             other: "pull requests",
                           },
                         )}?`,
@@ -423,7 +423,7 @@ export function PullRequestStackMenu({
                           { term: changeRequestTermKind(terminology) },
                           {
                             mr: "merge request",
-                            cr: "change request",
+                            cr: "change",
                             other: "pull request",
                           },
                         )}?`,
@@ -431,7 +431,7 @@ export function PullRequestStackMenu({
                           { term: changeRequestTermKind(terminology) },
                           {
                             mr: "merge requests",
-                            cr: "change requests",
+                            cr: "changes",
                             other: "pull requests",
                           },
                         )}?`,

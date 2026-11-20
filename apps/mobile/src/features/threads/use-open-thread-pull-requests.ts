@@ -33,7 +33,7 @@ export function useOpenThreadPullRequests() {
             { term: changeRequestTermKind(pr.changeRequest) },
             {
               mr: "Unable to open MR",
-              cr: "Unable to open change request",
+              cr: "Unable to open change",
               other: "Unable to open PR",
             },
           )}`,
@@ -41,7 +41,7 @@ export function useOpenThreadPullRequests() {
             { term: changeRequestTermKind(pr.changeRequest) },
             {
               mr: "The merge request could not be opened.",
-              cr: "The change request could not be opened.",
+              cr: "The change could not be opened.",
               other: "The pull request could not be opened.",
             },
           )}`,

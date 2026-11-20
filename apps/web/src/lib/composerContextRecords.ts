@@ -244,7 +244,7 @@ export function pullRequestContextKindLabel(
             { term: variables.term },
             {
               mr: "Merge request",
-              cr: "Change request",
+              cr: "Change",
               other: "Pull request",
             },
           )}`,
@@ -255,7 +255,7 @@ export function pullRequestContextKindLabel(
             { term: variables.term },
             {
               mr: "Open merge request",
-              cr: "Open change request",
+              cr: "Open change",
               other: "Open pull request",
             },
           )}`,
@@ -266,7 +266,7 @@ export function pullRequestContextKindLabel(
             { term: variables.term },
             {
               mr: "Draft merge request",
-              cr: "Draft change request",
+              cr: "Draft change",
               other: "Draft pull request",
             },
           )}`,
@@ -277,7 +277,7 @@ export function pullRequestContextKindLabel(
             { term: variables.term },
             {
               mr: "Merged merge request",
-              cr: "Merged change request",
+              cr: "Merged change",
               other: "Merged pull request",
             },
           )}`,
@@ -288,7 +288,7 @@ export function pullRequestContextKindLabel(
             { term: variables.term },
             {
               mr: "Closed merge request",
-              cr: "Closed change request",
+              cr: "Closed change",
               other: "Closed pull request",
             },
           )}`,

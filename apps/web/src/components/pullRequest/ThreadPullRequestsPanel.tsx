@@ -315,7 +315,7 @@ function LinkRowImpl({
                           { terms: changeRequestTermKind(linkHost.changeRequest) },
                           {
                             mr: "merge requests",
-                            cr: "change requests",
+                            cr: "changes",
                             other: "pull requests",
                           },
                         )} chained by base branch.`

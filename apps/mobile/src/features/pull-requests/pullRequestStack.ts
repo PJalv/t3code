@@ -26,11 +26,11 @@ export function pullRequestStackMerge(
   const reason =
     blocker === "not-in-stack"
       ? resolve(
-          msg`This ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })} is no longer in the stack. Refresh it.`,
+          msg`This ${select({ term }, { mr: "merge request", cr: "change", other: "pull request" })} is no longer in the stack. Refresh it.`,
         )
       : blocker === "no-open-layers"
         ? resolve(
-            msg`There are no open layers to merge through this ${select({ term }, { mr: "merge request", cr: "change request", other: "pull request" })}.`,
+            msg`There are no open layers to merge through this ${select({ term }, { mr: "merge request", cr: "change", other: "pull request" })}.`,
           )
         : blocker === "closed-layers"
           ? resolve(msg("Reopen the closed layers before merging this stack."))

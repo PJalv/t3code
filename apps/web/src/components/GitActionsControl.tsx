@@ -1356,7 +1356,7 @@ function CheckoutGitActionsControl({
             { term: changeRequestTermKind(changeRequestTerminology) },
             {
               mr: "MR",
-              cr: "change request",
+              cr: "change",
               other: "PR",
             },
           )}`
@@ -1624,7 +1624,7 @@ function CheckoutGitActionsControl({
             { term: changeRequestTermKind(changeRequestTerminology) },
             {
               mr: "merge request",
-              cr: "change request",
+              cr: "change",
               other: "pull request",
             },
           )} actions.`}

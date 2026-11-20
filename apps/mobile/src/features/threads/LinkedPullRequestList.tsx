@@ -104,7 +104,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
           { term },
           {
             mr: part`Merge request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
-            cr: part`Change request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
+            cr: part`Change ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
             other: part`Pull request ${{ number: link.number }}, ${{ title: snapshot?.title ?? gt`waiting for host state` }}`,
           },
         )}`,
@@ -145,7 +145,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
                 { term },
                 {
                   mr: "Unable to open MR",
-                  cr: "Unable to open change request",
+                  cr: "Unable to open change",
                   other: "Unable to open PR",
                 },
               )}`,
@@ -153,7 +153,7 @@ export const LinkedPullRequestRow = memo(function LinkedPullRequestRow(props: {
                 { term },
                 {
                   mr: "The merge request could not be opened.",
-                  cr: "The change request could not be opened.",
+                  cr: "The change could not be opened.",
                   other: "The pull request could not be opened.",
                 },
               )}`,

@@ -29,7 +29,7 @@ export function PullRequestActivityUnavailableState({
       <p className="text-sm font-medium text-foreground">
         <T>
           Could not load{" "}
-          <Select value={term} mr="merge request" cr="change request">
+          <Select value={term} mr="merge request" cr="change">
             pull request
           </Select>{" "}
           activity

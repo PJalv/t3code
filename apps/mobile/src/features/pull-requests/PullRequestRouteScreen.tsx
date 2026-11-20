@@ -655,7 +655,7 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
       { term: changeRequestTermKind(terminology) },
       {
         mr: "Merge request",
-        cr: "Change request",
+        cr: "Change",
         other: "Pull request",
       },
     )} actions`,
@@ -1595,7 +1595,7 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
                 { term: changeRequestTermKind(terminology) },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )} on its provider to view the changes.`}

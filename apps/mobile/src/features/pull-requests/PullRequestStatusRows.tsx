@@ -5,7 +5,6 @@ import { useNavigation } from "@react-navigation/native";
 import type { PullRequestAction, PullRequestDetail } from "@t3tools/contracts";
 import {
   actorDisplayName,
-  capitalizeTerm,
   sourceControlClients,
 } from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
@@ -74,7 +73,7 @@ export function PullRequestStatusMenu(props: RowProps) {
         { term },
         {
           mr: "Merge request",
-          cr: "Change request",
+          cr: "Change",
           other: "Pull request",
         },
       )} status, ${{ status: status.label }}`}
@@ -95,7 +94,7 @@ export function PullRequestStatusMenu(props: RowProps) {
         { term },
         {
           mr: "Merge request",
-          cr: "Change request",
+          cr: "Change",
           other: "Pull request",
         },
       )} status`}
@@ -117,7 +116,7 @@ export function PullRequestStatusMenu(props: RowProps) {
               { term },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )} that reverses these changes?`,
@@ -184,7 +183,7 @@ export function PullRequestChecksRow(props: RowProps) {
                     { term: changeRequestTermKind(definition.changeRequest) },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )}'s workflows to run? Review the workflow changes first.`,
@@ -393,7 +392,7 @@ export function PullRequestReviewersRow(props: RowProps) {
                 <SymbolView name="clock" size={18} tintColorClassName="accent-icon-muted" />
                 <PullRequestAvatar actor={reviewer} size={32} />
                 <Text className="min-w-0 flex-1 text-sm font-t3-medium" numberOfLines={1}>
-                  {actorDisplayName(reviewer, props.pr.provider) || "Unknown reviewer"}
+                  {actorDisplayName(reviewer, props.pr.provider) || gt`Unknown reviewer`}
                 </Text>
               </View>
             ))}

@@ -213,7 +213,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           { term },
           {
             mr: "No open MR",
-            cr: "No open change request",
+            cr: "No open change",
             other: "No open PR",
           },
         )}`,
@@ -221,7 +221,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           { term },
           {
             mr: "This branch does not have an open merge request.",
-            cr: "This branch does not have an open change request.",
+            cr: "This branch does not have an open change.",
             other: "This branch does not have an open pull request.",
           },
         )}`,
@@ -234,7 +234,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           { term },
           {
             mr: "Unable to open MR",
-            cr: "Unable to open change request",
+            cr: "Unable to open change",
             other: "Unable to open PR",
           },
         )}`,
@@ -242,7 +242,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
           { term },
           {
             mr: "The merge request could not be opened.",
-            cr: "The change request could not be opened.",
+            cr: "The change could not be opened.",
             other: "The pull request could not be opened.",
           },
         )}`,
@@ -347,7 +347,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
               other: part`${{ state: status.pr.state ?? "open" }}`,
             },
           )}`,
-          cr: part`change request #${{ number: status.pr.number }} ${select(
+          cr: part`change #${{ number: status.pr.number }} ${select(
             { state: status.pr.state ?? "open" },
             {
               open: "open",
@@ -508,7 +508,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
                     { term: changeRequestTermKind(linkedPrActions.terminology) },
                     {
                       mr: "Link merge request",
-                      cr: "Link change request",
+                      cr: "Link change",
                       other: "Link pull request",
                     },
                   )}`}
@@ -516,7 +516,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
                     { term: changeRequestTermKind(linkedPrActions.terminology) },
                     {
                       mr: "Attach a merge request by URL or number",
-                      cr: "Attach a change request by URL or number",
+                      cr: "Attach a change by URL or number",
                       other: "Attach a pull request by URL or number",
                     },
                   )}`}
@@ -559,7 +559,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
             { term: changeRequestTermKind(linkedPrActions.terminology) },
             {
               mr: "Linked merge requests",
-              cr: "Linked change requests",
+              cr: "Linked changes",
               other: "Linked pull requests",
             },
           )}`}

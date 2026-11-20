@@ -202,7 +202,7 @@ export function buildMenuItems(
       commitItem,
       {
         id: "deliver",
-        label: "Upload commit for review",
+        label: resolve(msg("Upload commit for review")),
         disabled: isBusy || !hasBranch,
         icon: "upload",
         kind: "open_dialog",
@@ -238,7 +238,7 @@ export function buildMenuItems(
           { term: changeRequestTermKind(terminology) },
           {
             mr: "MR",
-            cr: "change request",
+            cr: "change",
             other: "PR",
           },
         )}`,
@@ -304,7 +304,7 @@ export function getMenuActionDisabledReason(
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}.`,
@@ -316,7 +316,7 @@ export function getMenuActionDisabledReason(
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}.`,
@@ -328,7 +328,7 @@ export function getMenuActionDisabledReason(
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}.`,
@@ -340,7 +340,7 @@ export function getMenuActionDisabledReason(
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}.`,
@@ -351,7 +351,7 @@ export function getMenuActionDisabledReason(
       { term: changeRequestTermKind(terminology) },
       {
         mr: "merge request",
-        cr: "change request",
+        cr: "change",
         other: "pull request",
       },
     )} is currently unavailable.`,
@@ -407,14 +407,16 @@ export function resolveQuickAction(
   if (isGerritUploadAvailable(gitStatus, true)) {
     if (!hasBranch) {
       return {
-        label: "Upload commit for review",
+        label: resolve(msg("Upload commit for review")),
         disabled: true,
         kind: "show_hint",
-        hint: "Detached HEAD: check out the branch that holds the Gerrit commit first.",
+        hint: resolve(
+          msg("Detached HEAD: check out the branch that holds the Gerrit commit first."),
+        ),
       };
     }
     return {
-      label: "Upload commit for review",
+      label: resolve(msg("Upload commit for review")),
       disabled: false,
       kind: "open_gerrit_delivery",
     };
@@ -430,7 +432,7 @@ export function resolveQuickAction(
           { term: changeRequestTermKind(terminology) },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )}.`,
@@ -461,7 +463,7 @@ export function resolveQuickAction(
           { term: changeRequestTermKind(terminology) },
           {
             mr: "MR",
-            cr: "change request",
+            cr: "change",
             other: "PR",
           },
         )}`,
@@ -510,7 +512,7 @@ export function resolveQuickAction(
           { term: changeRequestTermKind(terminology) },
           {
             mr: "MR",
-            cr: "change request",
+            cr: "change",
             other: "PR",
           },
         )}`,
@@ -553,7 +555,7 @@ export function resolveQuickAction(
           { term: changeRequestTermKind(terminology) },
           {
             mr: "MR",
-            cr: "change request",
+            cr: "change",
             other: "PR",
           },
         )}`,
@@ -580,7 +582,7 @@ export function resolveQuickAction(
           { term: changeRequestTermKind(terminology) },
           {
             mr: "MR",
-            cr: "change request",
+            cr: "change",
             other: "PR",
           },
         )}`,
@@ -633,39 +635,39 @@ export function resolveDefaultBranchActionDialogCopy(
   if (input.includesCommit) {
     return {
       title: resolve(
-        msg`Commit, push & create ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} from default ref?`,
+        msg`Commit, push & create ${select({ term }, { mr: "MR", cr: "change", other: "PR" })} from default ref?`,
       ),
       description: resolve(
         msg`This action will commit, push, and create a ${select(
           { term },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )} on "${{ branch }}". You can continue on this ref or create a feature ref and run the same action there.`,
       ),
       continueLabel: resolve(
-        msg`Commit, push & create ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
+        msg`Commit, push & create ${select({ term }, { mr: "MR", cr: "change", other: "PR" })}`,
       ),
     };
   }
   return {
     title: resolve(
-      msg`Push & create ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })} from default ref?`,
+      msg`Push & create ${select({ term }, { mr: "MR", cr: "change", other: "PR" })} from default ref?`,
     ),
     description: resolve(
       msg`This action will push local commits and create a ${select(
         { term },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} on "${{ branch }}". You can continue on this ref or create a feature ref and run the same action there.`,
     ),
     continueLabel: resolve(
-      msg`Push & create ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
+      msg`Push & create ${select({ term }, { mr: "MR", cr: "change", other: "PR" })}`,
     ),
   };
 }

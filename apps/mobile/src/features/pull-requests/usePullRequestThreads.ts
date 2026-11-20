@@ -115,7 +115,7 @@ export function usePullRequestThreads(
             { term: changeRequestTermKind(terminology) },
             {
               mr: "MR",
-              cr: "change request",
+              cr: "change",
               other: "PR",
             },
           )} requires source control write access.`,

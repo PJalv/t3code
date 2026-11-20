@@ -28,7 +28,7 @@ export function PullRequestContextDetails({ metadata }: { metadata: PullRequestC
             { term },
             {
               mr: "Merge request",
-              cr: "Change request",
+              cr: "Change",
               other: "Pull request",
             },
           )} #${{ number: metadata.number }}`}

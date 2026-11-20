@@ -14,7 +14,7 @@ export function offHeadPullRequestCheckoutToast(terminology: ChangeRequestTermin
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}'s latest commit, so its code may differ. Local commits or uncommitted work keep a checkout where it is.`,

@@ -83,7 +83,7 @@ export function useLinkedPullRequestActions(input: {
             { term: changeRequestTermKind(terminology) },
             {
               mr: "Couldn't link this merge request",
-              cr: "Couldn't link this change request",
+              cr: "Couldn't link this change",
               other: "Couldn't link this pull request",
             },
           )}`
@@ -91,7 +91,7 @@ export function useLinkedPullRequestActions(input: {
             { term: changeRequestTermKind(terminology) },
             {
               mr: "Couldn't unlink this merge request",
-              cr: "Couldn't unlink this change request",
+              cr: "Couldn't unlink this change",
               other: "Couldn't unlink this pull request",
             },
           )}`,
@@ -108,7 +108,7 @@ export function useLinkedPullRequestActions(input: {
         { term },
         {
           mr: "Link merge request",
-          cr: "Link change request",
+          cr: "Link change",
           other: "Link pull request",
         },
       )}`,
@@ -116,7 +116,7 @@ export function useLinkedPullRequestActions(input: {
         { term },
         {
           mr: "Paste a merge request URL, or enter 123 / #123 for this thread's repository.",
-          cr: "Paste a change request URL, or enter 123 / #123 for this thread's repository.",
+          cr: "Paste a change URL, or enter 123 / #123 for this thread's repository.",
           other: "Paste a pull request URL, or enter 123 / #123 for this thread's repository.",
         },
       )}`,
@@ -124,7 +124,7 @@ export function useLinkedPullRequestActions(input: {
         { term },
         {
           mr: "Merge request URL or #42",
-          cr: "Change request URL or #42",
+          cr: "Change URL or #42",
           other: "Pull request URL or #42",
         },
       )}`,
@@ -145,7 +145,7 @@ export function useLinkedPullRequestActions(input: {
               { term },
               {
                 mr: "Couldn't link this merge request",
-                cr: "Couldn't link this change request",
+                cr: "Couldn't link this change",
                 other: "Couldn't link this pull request",
               },
             )}`,
@@ -153,7 +153,7 @@ export function useLinkedPullRequestActions(input: {
               { term },
               {
                 mr: "Use a merge request URL, 123, or #123.",
-                cr: "Use a change request URL, 123, or #123.",
+                cr: "Use a change URL, 123, or #123.",
                 other: "Use a pull request URL, 123, or #123.",
               },
             )}`,
@@ -166,7 +166,7 @@ export function useLinkedPullRequestActions(input: {
               { term },
               {
                 mr: "Couldn't link this merge request",
-                cr: "Couldn't link this change request",
+                cr: "Couldn't link this change",
                 other: "Couldn't link this pull request",
               },
             )}`,
@@ -225,7 +225,7 @@ export function useLinkedPullRequestActions(input: {
               { term },
               {
                 mr: "Unable to open MR",
-                cr: "Unable to open change request",
+                cr: "Unable to open change",
                 other: "Unable to open PR",
               },
             )}`,
@@ -233,7 +233,7 @@ export function useLinkedPullRequestActions(input: {
               { term },
               {
                 mr: "The merge request could not be opened.",
-                cr: "The change request could not be opened.",
+                cr: "The change could not be opened.",
                 other: "The pull request could not be opened.",
               },
             )}`,

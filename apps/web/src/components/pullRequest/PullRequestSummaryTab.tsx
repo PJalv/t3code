@@ -1206,7 +1206,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                 { term: changeRequestTermKind(terminology) },
                 {
                   mr: "Merge request",
-                  cr: "Change request",
+                  cr: "Change",
                   other: "Pull request",
                 },
               )} description`}
@@ -1214,7 +1214,7 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
                 { term: changeRequestTermKind(terminology) },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )}`}

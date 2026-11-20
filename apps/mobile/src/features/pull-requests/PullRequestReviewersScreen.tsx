@@ -256,7 +256,7 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
                     { term },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )}.`}
@@ -359,7 +359,7 @@ export function PullRequestReviewersScreen({ route }: StaticScreenProps<PullRequ
                     { term },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )}.`}

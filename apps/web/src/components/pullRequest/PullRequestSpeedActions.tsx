@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { PullRequestAction, PullRequestSummary } from "@t3tools/contracts";
-import { msg, useGT, useMessages, select } from "gt-react";
+import { msg, useGT, useMessages, select, type Msg } from "gt-react";
 import { createContext, use, type ReactNode } from "react";
 import type { ChangeRequestTerminology } from "@t3tools/client-runtime/source-control-clients";
 
@@ -93,6 +93,7 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
   });
   const actions = pullRequestQuickActions(entry, hostActions);
   const busy = actionPending || closing || sweeping;
+  const gerrit = changeRequestTermKind(terminology) === "cr";
   if (actions.length === 0) return null;
   return (
     <SpeedModeGroup
@@ -102,21 +103,22 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
         { term: changeRequestTermKind(terminology) },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )} #${{ number: entry.number }}`}
     >
       {actions.map((action) => {
-        const label = terminology.verbs?.[action] ?? resolve(ACTIONS[action].label);
-        const Icon = ACTIONS[action].Icon;
+        const copy = gerrit ? { ...ACTIONS[action], ...GERRIT_ACTIONS[action] } : ACTIONS[action];
+        const label = resolve(copy.label);
+        const Icon = copy.Icon;
         const stackTooltip =
           action === "merge" && entry.stack !== undefined
             ? gt`Open this ${select(
                 { term: changeRequestTermKind(terminology) },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )} to merge its stack`
@@ -131,7 +133,7 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
                 disabled={!canWrite || busy}
                 aria-disabled={stackTooltip !== undefined || undefined}
                 aria-description={stackTooltip}
-                aria-label={resolve(ACTIONS[action].numbered({ number: entry.number }))}
+                aria-label={resolve(copy.numbered({ number: entry.number }))}
                 onClick={stackTooltip === undefined ? () => void perform(action) : undefined}
                 onPointerDown={(event) => {
                   if (action !== "close" || !event.isPrimary || event.button !== 0) return;
@@ -146,7 +148,7 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
                 ? terminology.verbs?.close
                   ? gt`${{ action: label }} immediately, or drag across rows to ${{ verb: label.toLowerCase() }} several`
                   : gt`Close immediately, or drag across rows to close several`
-                : resolve(ACTIONS[action].immediate))
+                : resolve(copy.immediate))
             }
           >
             {busy ? <Spinner size="xs" /> : <Icon aria-hidden className="size-3" />}
@@ -223,3 +225,30 @@ const ACTIONS = {
     Icon: PullRequestGlyph.reopen,
   },
 } as const;
+
+/** Gerrit's own verbs for the same actions; `ready` reads the same on every host. */
+const GERRIT_ACTIONS = {
+  close: {
+    label: msg({ context: "verb, abandon a Gerrit change" })`Abandon`,
+    numbered: ({ number }: { number: number }) => msg`Abandon #${{ number }}`,
+    immediate: msg("Abandon immediately"),
+  },
+  merge: {
+    label: msg({ context: "verb, submit a Gerrit change" })`Submit`,
+    numbered: ({ number }: { number: number }) => msg`Submit #${{ number }}`,
+    immediate: msg("Submit immediately"),
+  },
+  ready: {},
+  reopen: {
+    label: msg({ context: "verb, restore an abandoned Gerrit change" })`Restore`,
+    numbered: ({ number }: { number: number }) => msg`Restore #${{ number }}`,
+    immediate: msg("Restore immediately"),
+  },
+} satisfies Record<
+  keyof typeof ACTIONS,
+  {
+    readonly label?: string | Msg;
+    readonly numbered?: (input: { number: number }) => string | Msg;
+    readonly immediate?: string | Msg;
+  }
+>;

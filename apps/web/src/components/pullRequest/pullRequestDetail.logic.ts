@@ -828,7 +828,7 @@ export function buildPullRequestTimeline(
           { term },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )}`,
@@ -893,7 +893,7 @@ export function buildPullRequestTimeline(
                 { term },
                 {
                   mr: "Merge request",
-                  cr: "Change request",
+                  cr: "Change",
                   other: "Pull request",
                 },
               )} merged`,
@@ -922,7 +922,7 @@ export function buildPullRequestTimeline(
                 { term },
                 {
                   mr: "Merge request",
-                  cr: "Change request",
+                  cr: "Change",
                   other: "Pull request",
                 },
               )} closed`,

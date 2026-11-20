@@ -3,17 +3,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import {
-  settlePromise,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  PullRequestRef,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
-import { MessageSquareIcon } from "lucide-react";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, PullRequestRef, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { Select, msg, T, useGT, select, plural, part } from "gt-react";
 import { useState } from "react";
 
@@ -55,18 +46,12 @@ interface PullRequestThreadLinksProps {
 export function PullRequestThreadLinks(props: PullRequestThreadLinksProps) {
   const configs = useServerConfigs();
   if (
-    threadPullRequestLinkMode(
-      configs.get(props.environmentId)?.environment.capabilities,
-    ) === "unsupported"
+    threadPullRequestLinkMode(configs.get(props.environmentId)?.environment.capabilities) ===
+    "unsupported"
   ) {
     return null;
   }
-  return (
-    <EnabledPullRequestThreadLinks
-      key={`${props.environmentId}:${props.url}`}
-      {...props}
-    />
-  );
+  return <EnabledPullRequestThreadLinks key={`${props.environmentId}:${props.url}`} {...props} />;
 }
 
 function EnabledPullRequestThreadLinks({
@@ -80,12 +65,9 @@ function EnabledPullRequestThreadLinks({
   const parsedUrl = sourceControlClients.parseChangeRequestUrl(url);
   const parsed = parsedUrl?.link ?? null;
   const term = changeRequestTermKind(
-    (parsedUrl?.definition ?? sourceControlClients.get(undefined))
-      .changeRequest,
+    (parsedUrl?.definition ?? sourceControlClients.get(undefined)).changeRequest,
   );
-  const thread = useThreadShell(
-    threadRef?.environmentId === environmentId ? threadRef : null,
-  );
+  const thread = useThreadShell(threadRef?.environmentId === environmentId ? threadRef : null);
   const currentThreadRef = thread === null ? null : threadRef;
   const linking = usePullRequestLinking(environmentId);
   const linkedHere = linking.isLinked(thread, url);
@@ -128,7 +110,7 @@ function EnabledPullRequestThreadLinks({
                 { term },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )}`,
@@ -138,7 +120,7 @@ function EnabledPullRequestThreadLinks({
                 { term },
                 {
                   mr: "merge request",
-                  cr: "change request",
+                  cr: "change",
                   other: "pull request",
                 },
               )}`,
@@ -160,9 +142,7 @@ function EnabledPullRequestThreadLinks({
 
   if (parsed === null || (!linkedHere && !linking.canLink(url))) return null;
   const linkedThreads = visibleLinkedThreads(
-    linking.mode === "multiple"
-      ? ((relations.data ?? lastRelations)?.threads ?? [])
-      : [],
+    linking.mode === "multiple" ? ((relations.data ?? lastRelations)?.threads ?? []) : [],
     environmentId,
     loadedThreadRefs,
     hiddenKeys,
@@ -180,8 +160,7 @@ function EnabledPullRequestThreadLinks({
       : gt`Linked threads`;
   return (
     <>
-      {display === "count" &&
-      (linkedThreads.length > 0 || relations.error !== null) ? (
+      {display === "count" && (linkedThreads.length > 0 || relations.error !== null) ? (
         <SharedTooltipTrigger
           render={
             <Button
@@ -238,7 +217,7 @@ function EnabledPullRequestThreadLinks({
             <DialogTitle className="sr-only">
               <T>
                 Link{" "}
-                <Select value={term} mr="merge request" cr="change request">
+                <Select value={term} mr="merge request" cr="change">
                   pull request
                 </Select>{" "}
                 to a thread

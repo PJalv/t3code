@@ -56,7 +56,7 @@ export function pullRequestAgentActions(
     {
       task: "explain",
       title: resolve(
-        msg`Explain this ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
+        msg`Explain this ${select({ term }, { mr: "MR", cr: "change", other: "PR" })}`,
       ),
       icon: "book",
       disabled: false,
@@ -75,9 +75,7 @@ export function pullRequestAgentActions(
     },
     {
       task: "watch",
-      title: resolve(
-        msg`Watch ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
-      ),
+      title: resolve(msg`Watch ${select({ term }, { mr: "MR", cr: "change", other: "PR" })}`),
       icon: "eye",
       disabled: pr.state !== "open" || !canWatch,
     },

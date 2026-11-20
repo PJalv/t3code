@@ -96,7 +96,7 @@ function NumberLink({
             },
             {
               mr: "merge request",
-              cr: "change request",
+              cr: "change",
               other: "pull request",
             },
           )} #${{ number: detail.number }} on host`}

@@ -94,7 +94,7 @@ export function PullRequestComposer({
                     { term },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )}, ${{ count: pendingComments.length }} comment pending`,
@@ -102,7 +102,7 @@ export function PullRequestComposer({
                     { term },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )}, ${{ count: pendingComments.length }} comments pending`,
@@ -113,7 +113,7 @@ export function PullRequestComposer({
                   { term },
                   {
                     mr: "merge request",
-                    cr: "change request",
+                    cr: "change",
                     other: "pull request",
                   },
                 )}`
@@ -121,7 +121,7 @@ export function PullRequestComposer({
                   { term },
                   {
                     mr: "merge request",
-                    cr: "change request",
+                    cr: "change",
                     other: "pull request",
                   },
                 )}`
@@ -148,7 +148,7 @@ export function PullRequestComposer({
           { term },
           {
             mr: "Merge request",
-            cr: "Change request",
+            cr: "Change",
             other: "Pull request",
           },
         )} composer`}
@@ -180,7 +180,7 @@ export function PullRequestComposer({
                     { term },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )}`
@@ -188,7 +188,7 @@ export function PullRequestComposer({
                     { term },
                     {
                       mr: "merge request",
-                      cr: "change request",
+                      cr: "change",
                       other: "pull request",
                     },
                   )}`}

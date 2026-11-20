@@ -15,6 +15,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { afterEach, vi } from "vite-plus/test";
+import * as BuildProfile from "../buildProfile.ts";
 import * as BootService from "../cloud/bootService.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "../cloud/serviceProtocol.ts";
 import {
@@ -157,6 +158,11 @@ it.layer(NodeServices.layer)("t3 update under a managed policy", (it) => {
     Effect.gen(function* () {
       const error = yield* runWithPolicy({ mode: "off" });
       assert.equal(error.message, "Example Corp manages T3 Code updates.");
+      using _beta = vi.spyOn(BuildProfile, "isGerritBeta", "get").mockReturnValue(true);
+      assert.equal(
+        (yield* runWithPolicy({ mode: "auto" })).message,
+        BuildProfile.gerritBetaRefusal,
+      );
     }),
   );
 

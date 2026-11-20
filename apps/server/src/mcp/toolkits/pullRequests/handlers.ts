@@ -3,6 +3,7 @@ import {
   NonNegativeInt,
   type ProviderApprovalPushHooks,
   type PullRequestActivity,
+  type PullRequestGerritDetail,
   PullRequestListCursors,
   type PullRequestRef,
   type PullRequestReviewCommentDraft,
@@ -127,6 +128,39 @@ const THREAD_COMMENT_PAGES = 4;
 /** Diff pages searched for review comment lines; a PR past this is too big to review by line. */
 const REVIEW_DIFF_PAGES = 10;
 
+function nativeSummary(gerrit: PullRequestGerritDetail) {
+  const bounded = {
+    ...gerrit,
+    topic: gerrit.topic?.slice(0, 1_000) ?? null,
+    patchSets: gerrit.patchSets.slice(-50),
+    labels: gerrit.labels.slice(0, 50).map((label) => ({
+      ...label,
+      votes: label.votes.slice(0, 50),
+      permittedValues: label.permittedValues.slice(0, 50),
+      ...(label.valueDescriptions === undefined
+        ? {}
+        : {
+            valueDescriptions: Object.fromEntries(
+              Object.entries(label.valueDescriptions)
+                .slice(0, 50)
+                .map(([key, value]) => [key, value.slice(0, 1_000)]),
+            ),
+          }),
+    })),
+    submitRequirements: gerrit.submitRequirements.slice(0, 50).map((requirement) => ({
+      ...requirement,
+      ...(requirement.description === undefined
+        ? {}
+        : { description: requirement.description.slice(0, 1_000) }),
+    })),
+  };
+  return {
+    gerrit: bounded,
+    gerritTruncated: JSON.stringify(bounded) !== JSON.stringify(gerrit),
+    next: "Use read_gerrit for full native requirements, permitted label scores, and patch-set anchors; act_gerrit for votes and submit; upload_gerrit for patch sets. Private drafts are excluded here.",
+  };
+}
+
 function conversationPage(
   activity: PullRequestActivity,
   start: { readonly threads: number | null; readonly comments: number | null },
@@ -150,22 +184,35 @@ function conversationPage(
   // Review threads come first: they hold the feedback an agent acts on.
   while (thread !== null && thread < reviewThreads.length) {
     const next = reviewThreads[thread]!;
-    if (includeResolved || !next.isResolved) {
-      if (!fits(next)) break;
-      pageThreads.push(next);
+    if (next.isDraft !== true && (includeResolved || !next.isResolved)) {
+      const published = {
+        ...next,
+        comments: next.comments.filter((comment) => comment.isDraft !== true),
+      };
+      if (!fits(published)) break;
+      pageThreads.push(published);
     }
     thread += 1;
   }
   const threadsDone = thread === null || thread === reviewThreads.length;
   if (threadsDone) {
-    while (comment !== null && comment < comments.length && fits(comments[comment])) {
-      pageComments.push(comments[comment++]!);
+    while (comment !== null && comment < comments.length) {
+      const next = comments[comment]!;
+      if (next.isDraft !== true) {
+        if (!fits(next)) break;
+        pageComments.push(next);
+      }
+      comment += 1;
     }
   }
   const done = threadsDone && (comment === null || comment === comments.length);
   return {
     threads: pageThreads,
     comments: pageComments,
+    hiddenResolvedThreads: includeResolved
+      ? 0
+      : reviewThreads.filter((candidate) => candidate.isDraft !== true && candidate.isResolved)
+          .length,
     next: done ? null : { threads: thread, comments: comment, includeResolved },
   };
 }
@@ -181,7 +228,12 @@ function checksSummary(checks: ReadonlyArray<PullRequestCheck>) {
     else if (check.status === "pending" || check.status === "action-required") pending += 1;
     else passed += 1;
   }
-  return { passed, pending, failed, ...(incomplete ? { incomplete: true as const } : {}) };
+  return {
+    passed,
+    pending,
+    failed,
+    ...(incomplete ? { incomplete: true as const } : {}),
+  };
 }
 
 function entryOf(
@@ -194,7 +246,11 @@ function entryOf(
     if (chain.layers.length < 2) continue;
     const index = chain.layers.findIndex((layer) => threadPullRequestKeyOf(layer) === key);
     if (index !== -1) {
-      stack = { kind: chain.kind, position: chain.depths[index]! + 1, size: chain.layers.length };
+      stack = {
+        kind: chain.kind,
+        position: chain.depths[index]! + 1,
+        size: chain.layers.length,
+      };
       break;
     }
   }
@@ -264,7 +320,12 @@ function projectForPullRequest(
   // Match the guide service's host-level repository key, including Azure DevOps org/project/_git/repo.
   const matches = (project: OrchestrationProjectShell) => {
     const own = pullRequestSyncKey(
-      { projectId: project.id, host: target.host, repository: target.repository, number: 1 },
+      {
+        projectId: project.id,
+        host: target.host,
+        repository: target.repository,
+        number: 1,
+      },
       project.repositoryIdentity ?? undefined,
     );
     return (
@@ -465,7 +526,9 @@ const make = Effect.gen(function* () {
 
   // The domain service owns the registration span.
   const setWatching = Effect.fnUntraced(function* (
-    input: PullRequestTargetInput & { readonly until?: PullRequestWatchUntil | undefined },
+    input: PullRequestTargetInput & {
+      readonly until?: PullRequestWatchUntil | undefined;
+    },
     watching: boolean,
   ) {
     const scope = yield* McpInvocationContext.requireMcpCapability("pull-requests");
@@ -542,7 +605,11 @@ const make = Effect.gen(function* () {
 
   const guideReference = (
     project: OrchestrationProjectShell,
-    target: { readonly host: string; readonly repository: string; readonly number: number },
+    target: {
+      readonly host: string;
+      readonly repository: string;
+      readonly number: number;
+    },
   ) => ({
     projectId: project.id,
     host: target.host,
@@ -577,7 +644,10 @@ const make = Effect.gen(function* () {
       return yield* new PullRequestForgeError({
         detail: `PR #${ref.number} is not in a stack this host can merge. Merge it without stack.`,
       });
-    const expectedStackHeads: Array<{ readonly number: number; readonly headSha: string }> = [];
+    const expectedStackHeads: Array<{
+      readonly number: number;
+      readonly headSha: string;
+    }> = [];
     for (const layer of stack.layers.slice(0, end + 1)) {
       if (layer.state === "merged") continue;
       const headSha =
@@ -621,6 +691,26 @@ const make = Effect.gen(function* () {
     ref: PullRequestRef,
     comments: ReadonlyArray<ReviewLineComment>,
   ) {
+    if (
+      comments.some(
+        (comment) => comment.startLine !== undefined && comment.startLine > comment.line,
+      )
+    ) {
+      return yield* new PullRequestForgeError({
+        detail: "startLine must not be after line.",
+      });
+    }
+    if (comments.some((comment) => comment.startLine !== undefined)) {
+      const detail = yield* pullRequests
+        .detail({ ...ref, allowStale: false })
+        .pipe(Effect.mapError(forgeFailure));
+      if (detail.capabilities.review.rangeComment !== true) {
+        return yield* new PullRequestForgeError({
+          detail:
+            "This host does not support multiline review comments. Omit startLine for a single-line comment; for Gerrit ranges use read_gerrit and act_gerrit.",
+        });
+      }
+    }
     const placed = new Map<ReviewLineComment, PullRequestReviewCommentDraft>();
     // Comments whose end line some page showed, so a failure names the line that is missing.
     const lineShown = new Set<ReviewLineComment>();
@@ -668,7 +758,9 @@ const make = Effect.gen(function* () {
     const thread = yield* requireThread(PullRequestForgeError, undefined);
     const project = yield* projectOf(thread, PullRequestForgeError);
     if (project === undefined) {
-      return yield* new PullRequestProjectNotFoundError({ repository: input.repository ?? "" });
+      return yield* new PullRequestProjectNotFoundError({
+        repository: input.repository ?? "",
+      });
     }
     // Status sync sets branchPullRequest later, so a PR this thread just opened counts too,
     // unless it is another branch's.
@@ -687,10 +779,16 @@ const make = Effect.gen(function* () {
         : (sourceControlDefinitions.repositorySelector(project.repositoryIdentity) ?? undefined);
     const named =
       input.number !== undefined
-        ? { number: input.number, repository: input.repository ?? branchRepository }
+        ? {
+            number: input.number,
+            repository: input.repository ?? branchRepository,
+          }
         : branchPullRequest === null
           ? null
-          : { number: branchPullRequest.number, repository: branchPullRequest.repository };
+          : {
+              number: branchPullRequest.number,
+              repository: branchPullRequest.repository,
+            };
     if (named === null) return yield* new PullRequestBranchHasNoneError();
     const target = yield* resolveTarget(named, project);
     const ref: PullRequestRef = {
@@ -726,7 +824,7 @@ const make = Effect.gen(function* () {
         .threadComments({ ...ref, threadId: thread.id, cursor })
         .pipe(Effect.option);
       if (Option.isNone(read)) break;
-      comments.push(...read.value.comments);
+      comments.push(...read.value.comments.filter((comment) => comment.isDraft !== true));
       cursor = read.value.nextCursor ?? undefined;
     }
     return { comments, moreComments: cursor !== undefined };
@@ -751,14 +849,17 @@ const make = Effect.gen(function* () {
         pullRequests.activity(ref),
         wants("diff")
           ? pullRequests
-              .diff({ ...ref, ...(diffCursor === undefined ? {} : { cursor: diffCursor }) })
+              .diff({
+                ...ref,
+                ...(diffCursor === undefined ? {} : { cursor: diffCursor }),
+              })
               .pipe(Effect.asSome)
           : Effect.succeedNone,
       ],
       { concurrency: "unbounded" },
     ).pipe(Effect.mapError(forgeFailure));
-    const wantsThreads = wants("threads");
-    const wantsComments = wants("comments");
+    const wantsThreads = wants("threads") || wants("conversation");
+    const wantsComments = wants("comments") || wants("conversation");
     const page =
       wantsThreads || wantsComments
         ? Option.some(
@@ -766,7 +867,10 @@ const make = Effect.gen(function* () {
               activity,
               cursor !== undefined && "threads" in cursor
                 ? cursor
-                : { threads: wantsThreads ? 0 : null, comments: wantsComments ? 0 : null },
+                : {
+                    threads: wantsThreads ? 0 : null,
+                    comments: wantsComments ? 0 : null,
+                  },
               includeResolved,
             ),
           )
@@ -789,6 +893,9 @@ const make = Effect.gen(function* () {
       behindBy: detail.behindBy ?? null,
       autoMergeEnabled: detail.autoMergeEnabled ?? null,
       checks: checksSummary(detail.checks),
+      ...(wants("summary") && detail.gerrit !== undefined
+        ? { summary: nativeSummary(detail.gerrit) }
+        : {}),
       unresolvedThreads: activity.reviewThreads.filter((thread) => !thread.isResolved).length,
       ...(activity.reviewThreadsTruncated === true ? { unresolvedThreadsTruncated: true } : {}),
       ...(wants("body") ? { body: detail.body } : {}),
@@ -802,10 +909,17 @@ const make = Effect.gen(function* () {
                       id: thread.id,
                       path: thread.path,
                       line: thread.line,
+                      side: thread.side,
+                      ...(thread.gerrit === undefined ? {} : { gerrit: thread.gerrit }),
+                      ...(thread.isDraft === undefined ? {} : { isDraft: thread.isDraft }),
+                      ...(thread.canResolve === undefined ? {} : { canResolve: thread.canResolve }),
                       isResolved: thread.isResolved,
                       isOutdated: thread.isOutdated,
                       comments: [...thread.comments, ...threadRests[index]!.comments].map(
                         (comment) => ({
+                          id: comment.id,
+                          ...(comment.gerrit === undefined ? {} : { gerrit: comment.gerrit }),
+                          ...(comment.isDraft === undefined ? {} : { isDraft: comment.isDraft }),
                           author: comment.author?.login ?? null,
                           body: comment.body,
                           createdAt: comment.createdAt,
@@ -819,6 +933,8 @@ const make = Effect.gen(function* () {
                 ? {
                     comments: page.value.comments.map((comment) => ({
                       id: comment.id,
+                      ...(comment.gerrit === undefined ? {} : { gerrit: comment.gerrit }),
+                      ...(comment.isDraft === undefined ? {} : { isDraft: comment.isDraft }),
                       kind: comment.kind,
                       author: comment.author?.login ?? null,
                       body: comment.body,
@@ -828,6 +944,7 @@ const make = Effect.gen(function* () {
                     })),
                   }
                 : {}),
+              hiddenResolvedThreads: page.value.hiddenResolvedThreads,
               truncated:
                 (wantsComments && activity.commentsTruncated) ||
                 (wantsThreads && activity.reviewThreadsTruncated === true),
@@ -1096,7 +1213,9 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const [entry] = yield* locateAll([input]);
         if (entry !== undefined && entry.target === null) {
-          return yield* new PullRequestGuideFailedError({ detail: entry.failure ?? "" });
+          return yield* new PullRequestGuideFailedError({
+            detail: entry.failure ?? "",
+          });
         }
         // Hosts readable without a checkout (GitHub, Bitbucket, Forgejo) are read through the
         // caller's project; PullRequestService decides whether the host allows that.
@@ -1113,7 +1232,9 @@ const make = Effect.gen(function* () {
             error._tag === "PullRequestUnavailableError" &&
             (error.reason === "provider-unsupported" ||
               error.reason === "repository-without-project")
-              ? new PullRequestProjectNotFoundError({ repository: target.repository })
+              ? new PullRequestProjectNotFoundError({
+                  repository: target.repository,
+                })
               : new PullRequestGuideFailedError({
                   detail: guideFailureDetail(error),
                   cause: error,
@@ -1216,6 +1337,12 @@ const make = Effect.gen(function* () {
         const project = yield* projectOf(thread, PullRequestForgeError);
         if (project === undefined) {
           return yield* new PullRequestProjectNotFoundError({ repository: "" });
+        }
+        if (project.repositoryIdentity?.provider === "gerrit") {
+          return yield* new PullRequestForgeError({
+            detail:
+              "Gerrit changes are uploaded commits, not branch PRs. Use upload_gerrit (new or patch-set).",
+          });
         }
         const cwd = yield* pullRequestCwd(thread, project);
         const create = (
@@ -1353,7 +1480,46 @@ const make = Effect.gen(function* () {
             detail: "Pass title, body, ready, state, addLabels, removeLabels, or requestReviewers.",
           });
         }
-        const { target, ref } = yield* locate(input);
+        const { target, ref, project } = yield* locate(input);
+        if (project.repositoryIdentity?.provider === "gerrit") {
+          if (
+            input.title !== undefined ||
+            input.body !== undefined ||
+            input.addLabels !== undefined ||
+            input.removeLabels !== undefined
+          ) {
+            return yield* new PullRequestForgeError({
+              detail:
+                "Gerrit title/body are the commit message and labels are scored votes. Use read_gerrit then act_gerrit for commit messages or label votes; upload_gerrit for patch sets. No updates were made.",
+            });
+          }
+          const detail = yield* pullRequests
+            .detail({ ...ref, allowStale: false })
+            .pipe(Effect.mapError(forgeFailure));
+          const actions = [
+            ...(input.ready === undefined
+              ? []
+              : [input.ready ? ("ready" as const) : ("draft" as const)]),
+            ...(input.state === undefined
+              ? []
+              : [input.state === "closed" ? ("close" as const) : ("reopen" as const)]),
+          ];
+          const denied = actions.find(
+            (action) =>
+              !detail.capabilities.actions.includes(action) ||
+              !detail.viewerPermissions.actions.includes(action),
+          );
+          if (
+            denied !== undefined ||
+            (input.requestReviewers !== undefined &&
+              (!detail.capabilities.reviewers.request ||
+                !detail.viewerPermissions.requestReviewers))
+          ) {
+            return yield* new PullRequestForgeError({
+              detail: `Gerrit does not permit ${denied ?? "requesting reviewers"} on this change. Use read_gerrit to inspect available actions. No updates were made.`,
+            });
+          }
+        }
         if (input.title !== undefined || input.body !== undefined) {
           yield* pullRequests
             .update({
@@ -1388,7 +1554,10 @@ const make = Effect.gen(function* () {
         }
         if (input.state !== undefined) {
           yield* pullRequests
-            .runAction({ ...ref, action: input.state === "closed" ? "close" : "reopen" })
+            .runAction({
+              ...ref,
+              action: input.state === "closed" ? "close" : "reopen",
+            })
             .pipe(Effect.mapError(forgeFailure));
         }
         return identityOf(target);
@@ -1409,18 +1578,35 @@ const make = Effect.gen(function* () {
             detail: "resolved needs reviewThreadId.",
           });
         }
-        const { target, ref } = yield* locate(input);
+        const { target, ref, project } = yield* locate(input);
+        if (
+          project.repositoryIdentity?.provider === "gerrit" &&
+          input.reviewThreadId !== undefined
+        ) {
+          return yield* new PullRequestForgeError({
+            detail:
+              "Use read_gerrit to select the native comment ID and patch-set/side anchor, then act_gerrit to reply or change resolution. No reply was posted.",
+          });
+        }
         const reviewThreadId = input.reviewThreadId;
         if (input.body !== undefined) {
           yield* (
             reviewThreadId === undefined
               ? pullRequests.comment({ ...ref, body: input.body })
-              : pullRequests.replyToThread({ ...ref, threadId: reviewThreadId, body: input.body })
+              : pullRequests.replyToThread({
+                  ...ref,
+                  threadId: reviewThreadId,
+                  body: input.body,
+                })
           ).pipe(Effect.mapError(forgeFailure));
         }
         if (reviewThreadId !== undefined && input.resolved !== undefined) {
           yield* pullRequests
-            .setThreadResolution({ ...ref, threadId: reviewThreadId, resolved: input.resolved })
+            .setThreadResolution({
+              ...ref,
+              threadId: reviewThreadId,
+              resolved: input.resolved,
+            })
             .pipe(
               Effect.mapError((error) =>
                 input.body === undefined
@@ -1443,13 +1629,19 @@ const make = Effect.gen(function* () {
     ),
     pull_request_review: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
+        const { target, ref, project } = yield* locate(input);
+        if (project.repositoryIdentity?.provider === "gerrit") {
+          return yield* new PullRequestForgeError({
+            detail:
+              "Gerrit reviews use explicit label scores and patch-set anchors, not generic verdicts. Use read_gerrit for permitted scores and comments, then act_gerrit to review.",
+          });
+        }
         if (input.verdict === "approve" && input.expectedHeadSha === undefined) {
           return yield* new PullRequestForgeError({
             detail:
               "Approving needs expectedHeadSha: the headSha pull_request_read reported for the commits you reviewed.",
           });
         }
-        const { target, ref } = yield* locate(input);
         const comments = yield* reviewComments(ref, input.comments ?? []);
         yield* pullRequests
           .submitReview({
@@ -1467,7 +1659,13 @@ const make = Effect.gen(function* () {
     ),
     pull_request_merge: McpToolAccess.writesWithCapability((input) =>
       Effect.gen(function* () {
-        const { target, ref } = yield* locate(input);
+        const { target, ref, project } = yield* locate(input);
+        if (project.repositoryIdentity?.provider === "gerrit") {
+          return yield* new PullRequestForgeError({
+            detail:
+              "Gerrit uses native submit requirements, not generic merge strategies, stack merges, or auto-merge. Use read_gerrit to check requirements, then act_gerrit to submit.",
+          });
+        }
         const stack = input.stack === true ? yield* stackMergeScope(ref, input) : {};
         yield* pullRequests
           .runAction({
@@ -1509,7 +1707,10 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const { thread, target, ref } = yield* locate(input);
         const checks = yield* pullRequests
-          .rerunChecks({ ...ref, ...(input.check === undefined ? {} : { check: input.check }) })
+          .rerunChecks({
+            ...ref,
+            ...(input.check === undefined ? {} : { check: input.check }),
+          })
           .pipe(Effect.mapError(forgeFailure));
         // Like a push, a rerun makes a watch's finished checks stale, so the thread keeps working
         // until a read sees them run. The rerun already happened, so a failed reopen only logs.

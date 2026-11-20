@@ -830,7 +830,7 @@ export function BranchToolbarBranchSelector({
                   { term: changeRequestTermKind(sourceControlPresentation.terminology) },
                   {
                     mr: "merge request",
-                    cr: "change request",
+                    cr: "change",
                     other: "pull request",
                   },
                 )}`}

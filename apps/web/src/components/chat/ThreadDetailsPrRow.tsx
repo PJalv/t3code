@@ -289,7 +289,7 @@ export function ThreadDetailsPrRow({
           { term },
           {
             mr: "Merge request",
-            cr: "Change request",
+            cr: "Change",
             other: "Pull request",
           },
         )} #${{ number }}, ${{ state: stateLabel }}: ${{ title }}`
@@ -298,7 +298,7 @@ export function ThreadDetailsPrRow({
             { term },
             {
               mr: "Merge request",
-              cr: "Change request",
+              cr: "Change",
               other: "Pull request",
             },
           )} #${{ number }}, ${{ state: stateLabel }}`
@@ -307,7 +307,7 @@ export function ThreadDetailsPrRow({
               { term },
               {
                 mr: "Merge request",
-                cr: "Change request",
+                cr: "Change",
                 other: "Pull request",
               },
             )} #${{ number }}: ${{ title }}`
@@ -315,7 +315,7 @@ export function ThreadDetailsPrRow({
               { term },
               {
                 mr: "Merge request",
-                cr: "Change request",
+                cr: "Change",
                 other: "Pull request",
               },
             )} #${{ number }}`;
@@ -329,7 +329,7 @@ export function ThreadDetailsPrRow({
               { term },
               {
                 mr: "Merge request",
-                cr: "Change request",
+                cr: "Change",
                 other: "Pull request",
               },
             )} #${{ number }}`,
@@ -447,7 +447,7 @@ export function ThreadDetailsPrRow({
               { term },
               {
                 mr: "merge request",
-                cr: "change request",
+                cr: "change",
                 other: "pull request",
               },
             )} as ready for review`,
@@ -482,7 +482,7 @@ export function ThreadDetailsPrRow({
                   { term },
                   {
                     mr: "merge request",
-                    cr: "change request",
+                    cr: "change",
                     other: "pull request",
                   },
                 )} (${select(
@@ -628,7 +628,7 @@ export function ThreadDetailsPrRow({
                   { term },
                   {
                     mr: "merge request",
-                    cr: "change request",
+                    cr: "change",
                     other: "pull request",
                   },
                 )}?`}

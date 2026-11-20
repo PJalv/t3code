@@ -27,7 +27,7 @@ export function describePullRequestDiffError(
         { term },
         {
           mr: "merge request",
-          cr: "change request",
+          cr: "change",
           other: "pull request",
         },
       )}'s diff. Try again, or view the changes on ${{ providerName }}.`,

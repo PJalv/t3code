@@ -129,7 +129,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
           { term },
           {
             mr: "No open MR",
-            cr: "No open change request",
+            cr: "No open change",
             other: "No open PR",
           },
         )}`,
@@ -137,7 +137,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
           { term },
           {
             mr: "This branch does not have an open merge request.",
-            cr: "This branch does not have an open change request.",
+            cr: "This branch does not have an open change.",
             other: "This branch does not have an open pull request.",
           },
         )}`,
@@ -150,7 +150,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
           { term },
           {
             mr: "Unable to open MR",
-            cr: "Unable to open change request",
+            cr: "Unable to open change",
             other: "Unable to open PR",
           },
         )}`,
@@ -158,7 +158,7 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
           { term },
           {
             mr: "The merge request could not be opened.",
-            cr: "The change request could not be opened.",
+            cr: "The change could not be opened.",
             other: "The pull request could not be opened.",
           },
         )}`,

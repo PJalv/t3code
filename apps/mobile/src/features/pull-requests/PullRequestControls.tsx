@@ -143,11 +143,11 @@ export function PullRequestActionToolbar(props: {
   );
   const threadLabel = agent.threads.length
     ? gt`Continue thread`
-    : gt`Work on ${gtSelect({ term }, { mr: "MR", cr: "change request", other: "PR" })}`;
+    : gt`Work on ${gtSelect({ term }, { mr: "MR", cr: "change", other: "PR" })}`;
   const primaryLabel = pendingReview
     ? gt`Submit review · ${{ count: draft.comments.length }}`
     : threadLabel;
-  const agentActionsLabel = gt`${gtSelect({ term }, { mr: "MR", cr: "change request", other: "PR" })} agent actions`;
+  const agentActionsLabel = gt`${gtSelect({ term }, { mr: "MR", cr: "change", other: "PR" })} agent actions`;
   const chooseThread = agent.chooseThread;
   const agentActions = agent.actions.filter((action) => action.task !== "ask");
   const open = (mode: "review" | "comment") =>

@@ -135,7 +135,7 @@ export function PullRequestCommentForm({
           { term: changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest) },
           {
             mr: "merge request",
-            cr: "change request",
+            cr: "change",
             other: "pull request",
           },
         )}`}

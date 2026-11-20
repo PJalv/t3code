@@ -79,7 +79,7 @@ export function presentThreadPr(
               other: "closed",
             },
           )}`,
-          cr: part`#${{ number: String(pr.number) }} change request ${select(
+          cr: part`#${{ number: String(pr.number) }} change ${select(
             { state: prStateKey(isDraft ? "draft" : pr.state) },
             {
               pending: "status pending",
@@ -176,7 +176,7 @@ export function presentThreadLinkedPullRequests(
                 cr: part`${plural(
                   { count: badge.layers },
                   {
-                    one: part`${{ count: badge.layers }} change requests in stack, ${select(
+                    one: part`${{ count: badge.layers }} changes in stack, ${select(
                       { state: prStateKey(isDraft ? "draft" : state) },
                       {
                         pending: "status pending",
@@ -186,7 +186,7 @@ export function presentThreadLinkedPullRequests(
                         other: "closed",
                       },
                     )}`,
-                    other: part`${{ count: badge.layers }} change requests in stack, ${select(
+                    other: part`${{ count: badge.layers }} changes in stack, ${select(
                       { state: prStateKey(isDraft ? "draft" : state) },
                       {
                         pending: "status pending",
@@ -259,7 +259,7 @@ export function presentThreadLinkedPullRequests(
                   cr: part`${plural(
                     { count: linkedCount },
                     {
-                      one: part`${{ count: linkedCount }} linked change requests, overall ${select(
+                      one: part`${{ count: linkedCount }} linked changes, overall ${select(
                         { state: prStateKey(badge.state) },
                         {
                           pending: "status pending",
@@ -269,7 +269,7 @@ export function presentThreadLinkedPullRequests(
                           other: "closed",
                         },
                       )}`,
-                      other: part`${{ count: linkedCount }} linked change requests, overall ${select(
+                      other: part`${{ count: linkedCount }} linked changes, overall ${select(
                         { state: prStateKey(badge.state) },
                         {
                           pending: "status pending",
@@ -323,7 +323,7 @@ export function presentThreadLinkedPullRequests(
                       other: "closed",
                     },
                   )}`,
-                  cr: part`#${{ number: String(link.number) }} change request ${select(
+                  cr: part`#${{ number: String(link.number) }} change ${select(
                     { state: prStateKey(state === null ? null : isDraft ? "draft" : state) },
                     {
                       pending: "status pending",
