@@ -27,6 +27,7 @@ vi.mock("~/state/session", async (importOriginal) => ({
 }));
 
 vi.mock("~/state/query", () => ({
+  formatEnvironmentQueryError: () => "Query failed",
   useEnvironmentQuery: () => ({
     data: {
       ...commit.status,
