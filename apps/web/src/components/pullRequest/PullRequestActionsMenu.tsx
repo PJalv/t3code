@@ -171,15 +171,14 @@ export function PullRequestActionsMenu({
   const inlineConfirm = useInlineActionConfirm(pullRequestKey);
   const actionPending = pendingAction !== null;
   const term = changeRequestTermKind(terminology);
-  const mergeLabel = terminology.verbs?.merge ?? "Merge";
   const mergeNowLabel =
     term === "cr"
       ? inlineConfirm.isArmed("merge")
         ? gt`Confirm submit?`
         : gt`Submit now`
       : inlineConfirm.isArmed("merge")
-        ? gt`Confirm ${{ action: mergeLabel.toLowerCase() }}?`
-        : gt`${{ action: mergeLabel }} now`;
+        ? gt`Confirm merge?`
+        : gt`Merge now`;
   const closeLabel = inlineConfirm.isArmed("close")
     ? term === "cr"
       ? gt`Confirm abandon?`

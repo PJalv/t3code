@@ -145,8 +145,8 @@ export function PullRequestSpeedActions<Entry extends PullRequestSpeedActionEntr
             label={
               stackTooltip ??
               (action === "close" && onCloseSweepStart
-                ? terminology.verbs?.close
-                  ? gt`${{ action: label }} immediately, or drag across rows to ${{ verb: label.toLowerCase() }} several`
+                ? gerrit
+                  ? gt`Abandon immediately, or drag across rows to abandon several`
                   : gt`Close immediately, or drag across rows to close several`
                 : resolve(copy.immediate))
             }
