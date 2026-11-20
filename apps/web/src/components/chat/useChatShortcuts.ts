@@ -13,6 +13,7 @@ import { isRightPanelShortcutBlockedByContextMenu } from "../../shortcuts/rightP
 import type { BranchToolbarHandle } from "../BranchToolbar";
 import { isInsideComposerFloatingLayer } from "./composerEventScope";
 import {
+  eventPathContainsSelector,
   shouldTypeToFocusComposer,
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
 } from "./composerFocusRedirect";
@@ -137,6 +138,8 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     }
     if (!input.enabled || isCommandPaletteOpen()) return;
     const inSideChatPane = sideChatOwnerFor(event.target) !== null;
+    // A device stream canvas owns its own keys; chat shortcuts must not fire over it.
+    if (eventPathContainsSelector(event, '[role="application"]')) return;
     const terminalFocusOwner = getTerminalFocusOwner();
     if (event.defaultPrevented && terminalFocusOwner === null) return;
     const shortcutContext = input.getShortcutContext(event.target);

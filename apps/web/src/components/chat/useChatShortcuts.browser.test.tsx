@@ -238,6 +238,34 @@ it("steers and edits the side chat's own queue from its pane, not the main chat'
   expect(queued).toEqual(["side steer", "side edit", "side steer"]);
 });
 
+function ChatWithDevice(props: { ran: string[] }) {
+  useChatShortcuts({
+    enabled: true,
+    keybindings: [ctrl("x", "thread.stop", true)],
+    scriptKeybindings: [],
+    getShortcutContext: () => shortcutContext,
+    threadFindActive: false,
+    composerRef: { current: null },
+    branchToolbarRef: { current: null },
+    closeThreadFind: () => {},
+    commands: { "thread.stop": () => void props.ran.push("stop") },
+    fallback: () => undefined,
+  });
+  return (
+    <div role="application" aria-label="Device" tabIndex={0}>
+      <span>Device screen</span>
+    </div>
+  );
+}
+
+it("leaves chat shortcuts to the focused device", async () => {
+  const ran: string[] = [];
+  await using screen = await render(<ChatWithDevice ran={ran} />, options);
+  await userEvent.click(screen.getByText("Device screen"));
+  await userEvent.keyboard("{Control>}{Shift>}X{/Shift}{/Control}");
+  expect(ran).toEqual([]);
+});
+
 const ctrlAlt = (key: string, command: KeybindingCommand) => ({
   command,
   shortcut: { key, metaKey: false, ctrlKey: true, shiftKey: false, altKey: true, modKey: false },
