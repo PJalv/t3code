@@ -130,7 +130,11 @@ function EnvironmentProviders(props: {
               : {})}
             toggle={{
               accessibilityLabel: gt`Offer ${{ provider: item.label }} when adding or publishing a project`,
-              value: isSourceControlProviderOffered(offered, item.kind),
+              value: isSourceControlProviderOffered(
+                offered,
+                item.kind,
+                Object.keys(environment.serverConfig.settings.gerritConnections).length > 0,
+              ),
               disabled,
               onValueChange: (value) =>
                 void updateSettings({
