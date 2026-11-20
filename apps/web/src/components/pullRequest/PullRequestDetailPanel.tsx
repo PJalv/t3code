@@ -187,7 +187,7 @@ import { changeRequestTermKind, type ChangeRequestTermKind } from "./changeReque
 const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAction, string> => ({
   merge: m(
     msg(
-      "Could not merge this {term, select, mr {merge request} cr {change request} other {pull request}}",
+      "Could not merge this {term, select, mr {merge request} cr {change} other {pull request}}",
       { term },
     ),
   ),
@@ -195,13 +195,13 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
   draft: m(msg("Could not convert this to a draft")),
   close: m(
     msg(
-      "Could not close this {term, select, mr {merge request} cr {change request} other {pull request}}",
+      "Could not close this {term, select, mr {merge request} cr {change} other {pull request}}",
       { term },
     ),
   ),
   reopen: m(
     msg(
-      "Could not reopen this {term, select, mr {merge request} cr {change request} other {pull request}}",
+      "Could not reopen this {term, select, mr {merge request} cr {change} other {pull request}}",
       { term },
     ),
   ),
@@ -210,7 +210,7 @@ const actionFailureLabels = (term: ChangeRequestTermKind): Record<PullRequestAct
   "disable-auto-merge": m(msg("Could not turn off auto-merge")),
   revert: m(
     msg(
-      "Could not open a revert {term, select, mr {merge request} cr {change request} other {pull request}}",
+      "Could not open a revert {term, select, mr {merge request} cr {change} other {pull request}}",
       { term },
     ),
   ),
@@ -247,7 +247,7 @@ const actionFailureHints = (term: ChangeRequestTermKind): Record<PullRequestActi
   ),
   revert: m(
     msg(
-      "The host refused it. Check that you have write access and that this {term, select, mr {merge request} cr {change request} other {pull request}} was merged on the host.",
+      "The host refused it. Check that you have write access and that this {term, select, mr {merge request} cr {change} other {pull request}} was merged on the host.",
       { term },
     ),
   ),
@@ -624,11 +624,11 @@ export function PullRequestDetailPanel({
     target: {
       target: `${terminology.singular} reference`,
       unavailableMessage: msg(
-        "Clipboard API is unavailable while copying {term, select, mr {merge request} cr {change request} other {pull request}} reference.",
+        "Clipboard API is unavailable while copying {term, select, mr {merge request} cr {change} other {pull request}} reference.",
         { term: changeRequestTermKind(terminology) },
       ),
       failureMessage: msg(
-        "Failed to copy {term, select, mr {merge request} cr {change request} other {pull request}} reference to the clipboard.",
+        "Failed to copy {term, select, mr {merge request} cr {change} other {pull request}} reference to the clipboard.",
         { term: changeRequestTermKind(terminology) },
       ),
     },
@@ -942,7 +942,7 @@ export function PullRequestDetailPanel({
         type: "success",
         title: m(
           msg(
-            "Revert {term, select, mr {merge request} cr {change request} other {pull request}} opened",
+            "Revert {term, select, mr {merge request} cr {change} other {pull request}} opened",
             { term: changeRequestTermKind(terminology) },
           ),
         ),
@@ -1042,7 +1042,7 @@ export function PullRequestDetailPanel({
             ? m(msg("The question is in the composer. Read it over, then send."))
             : m(
                 msg(
-                  "The {term, select, mr {merge request} cr {change request} other {pull request}} is in the composer. Type your question, then send.",
+                  "The {term, select, mr {merge request} cr {change} other {pull request}} is in the composer. Type your question, then send.",
                   {
                     term: changeRequestTermKind(terminology),
                   },
@@ -1087,7 +1087,7 @@ export function PullRequestDetailPanel({
           ? m(msg("The question is in the composer. Read it over, then send."))
           : m(
               msg(
-                "The {term, select, mr {merge request} cr {change request} other {pull request}} is in the composer. Type your question, then send.",
+                "The {term, select, mr {merge request} cr {change} other {pull request}} is in the composer. Type your question, then send.",
                 {
                   term: changeRequestTermKind(terminology),
                 },
@@ -1129,7 +1129,7 @@ export function PullRequestDetailPanel({
       type: "loading",
       title: m(
         msg(
-          "Preparing the {term, select, mr {merge request} cr {change request} other {pull request}} checkout...",
+          "Preparing the {term, select, mr {merge request} cr {change} other {pull request}} checkout...",
           { term: changeRequestTermKind(terminology) },
         ),
       ),
@@ -1171,7 +1171,7 @@ export function PullRequestDetailPanel({
         type: "error",
         title: m(
           msg(
-            "Could not prepare the {term, select, mr {merge request} cr {change request} other {pull request}} checkout",
+            "Could not prepare the {term, select, mr {merge request} cr {change} other {pull request}} checkout",
             { term: changeRequestTermKind(terminology) },
           ),
         ),
@@ -1192,7 +1192,7 @@ export function PullRequestDetailPanel({
                 mode === "local"
                   ? m(
                       msg(
-                        "This repository is on the {term, select, mr {merge request} cr {change request} other {pull request}}'s branch, with a thread open on it.",
+                        "This repository is on the {term, select, mr {merge request} cr {change} other {pull request}}'s branch, with a thread open on it.",
                         {
                           term: changeRequestTermKind(terminology),
                         },
@@ -1200,7 +1200,7 @@ export function PullRequestDetailPanel({
                     )
                   : m(
                       msg(
-                        "The {term, select, mr {merge request} cr {change request} other {pull request}} is in its own worktree, with a thread open on it.",
+                        "The {term, select, mr {merge request} cr {change} other {pull request}} is in its own worktree, with a thread open on it.",
                         {
                           term: changeRequestTermKind(terminology),
                         },
