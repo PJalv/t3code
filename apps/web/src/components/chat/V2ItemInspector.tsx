@@ -18,7 +18,7 @@ import {
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import { ExternalLinkIcon } from "lucide-react";
-import { memo, type ReactNode, Suspense, use } from "react";
+import { lazy, memo, type ReactNode, Suspense, use, useState } from "react";
 
 import { canOpenLinksInApp, resolveLinkTarget } from "../../browser/browserLinkTarget";
 import { useOpenLink } from "../../browser/useOpenLink";
@@ -39,6 +39,42 @@ import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import type { TurnItemSource } from "./timelineRowContext";
 import { fileChangeInspectorPaths, fileSearchInspectorShowsPattern } from "./V2ItemInspector.logic";
+
+const V2FileChangeDiffView = lazy(() =>
+  import("./V2FileChangeDiffView").then((module) => ({ default: module.V2FileChangeDiffView })),
+);
+
+function InlineFileDiff({
+  item,
+}: {
+  readonly item: Extract<OrchestrationV2ProjectedTurnItem["item"], { type: "file_change" }>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (!item.diffStr?.trim() && item.newStr === undefined) return null;
+  return (
+    <div className="space-y-2">
+      <Button
+        size="xs"
+        variant="outline"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((value) => !value)}
+      >
+        {expanded ? <T>Hide diff</T> : <T>Show diff</T>}
+      </Button>
+      {expanded ? (
+        <Suspense
+          fallback={
+            <div className="text-muted-foreground">
+              <T>Loading diff…</T>
+            </div>
+          }
+        >
+          <V2FileChangeDiffView item={item} cacheKey={`v2:${item.id}:${item.fileName}`} />
+        </Suspense>
+      ) : null}
+    </div>
+  );
+}
 
 interface V2ItemInspectorProps {
   readonly projectedItem: OrchestrationV2ProjectedTurnItem;
@@ -407,6 +443,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
           {item.status === "failed" && item.diffStr?.trim() ? (
             <StructuredValue value={item.diffStr} />
           ) : null}
+          <InlineFileDiff key={item.id} item={item} />
         </div>
       ) : null}
 
