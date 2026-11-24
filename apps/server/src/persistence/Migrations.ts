@@ -336,13 +336,13 @@ export const runMigrations = Effect.fn("runMigrations")(function* ({
   if (hasPending) yield* Effect.log(DATABASE_MIGRATIONS_STARTED_MESSAGE);
   const includesV2 =
     toMigrationInclusive === undefined || toMigrationInclusive >= FIRST_V2_MIGRATION_ID;
-  if (hasPending) {
-    yield* reconcileGerritMigration(
-      GERRIT_MIGRATION_ID,
-      includesV2 ? assertV2MigrationsCanRun(toMigrationInclusive) : Effect.void,
-      toMigrationInclusive,
-    );
-  }
+  // Runs even with nothing pending: a recorded fork id can sit beside a legacy row, and that row
+  // still has to go before the V2 check reads the history.
+  yield* reconcileGerritMigration(
+    GERRIT_MIGRATION_ID,
+    includesV2 ? assertV2MigrationsCanRun(toMigrationInclusive) : Effect.void,
+    toMigrationInclusive,
+  );
   // The reconcile takes the write lock; CLI startup must not contend with the server for a no-op.
   const previewMigrations = includesV2 && hasPending ? yield* reconcileV2PreviewMigration() : [];
   if (includesV2) {

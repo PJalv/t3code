@@ -134,7 +134,10 @@ it.effect("upgrades an existing database on a read-write worker connection", () 
 
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const rows = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+      const rows = yield* sql<{
+        readonly migration_id: number;
+        readonly name: string;
+      }>`
         SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id
       `;
       assert.deepStrictEqual(
@@ -211,7 +214,9 @@ const latestRecordedMigrationId = Effect.gen(function* () {
   return rows[0]?.id;
 });
 
-const layerT3Home = ServerConfig.layerTest(process.cwd(), { prefix: "t3-sqlite-cli-" });
+const layerT3Home = ServerConfig.layerTest(process.cwd(), {
+  prefix: "t3-sqlite-cli-",
+});
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig", (it) => {
   it.effect("does not migrate a T3 home a running server owns", () =>
