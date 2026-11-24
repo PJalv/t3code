@@ -139,8 +139,8 @@ describe("runMigrations", () => {
       assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 102 }), []);
       assert.deepStrictEqual(yield* history, beforeHistory);
       assert.deepStrictEqual(
-        yield* runMigrations({ toMigrationInclusive: 120 }),
-        migrationManifest.filter(([id]) => id >= 103 && id <= 120),
+        yield* runMigrations({ toMigrationInclusive: 121 }),
+        migrationManifest.filter(([id]) => id >= 103 && id <= 121),
       );
       assert.deepStrictEqual(yield* gerritData, beforeData);
       assert.deepStrictEqual(yield* runMigrations(), [[9001, "GerritPendingClones"]]);
@@ -152,7 +152,7 @@ describe("runMigrations", () => {
   it.effect("adds pending clone recovery tables", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations({ toMigrationInclusive: 120 });
+      yield* runMigrations({ toMigrationInclusive: 121 });
       assert.deepStrictEqual(yield* runMigrations(), [[9001, "GerritPendingClones"]]);
       const tables = yield* sql<{ readonly name: string }>`
         SELECT name FROM sqlite_schema WHERE name IN ('gerrit_pending_clones', 'gerrit_pending_clone_attempts') ORDER BY name
@@ -171,10 +171,86 @@ describe("runMigrations", () => {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 119 });
       yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (9001, 'GerritPendingClones')`;
-      assert.deepStrictEqual(yield* runMigrations(), [[120, "PeerLinkReachabilityErrors"]]);
+      assert.deepStrictEqual(yield* runMigrations(), [
+        [120, "PeerLinkReachabilityErrors"],
+        [121, "AgentFeedbackErrorCode"],
+      ]);
       assert.deepStrictEqual(yield* history, migrationManifest);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
+  it.effect("replays every legacy Gerrit row at once and keeps the Gerrit data", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 96 });
+      yield* sql`CREATE TABLE gerrit_pending_clones (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    destination_path TEXT NOT NULL UNIQUE,
+    installation TEXT NOT NULL,
+    gerrit_project TEXT NOT NULL,
+    uncertain INTEGER NOT NULL DEFAULT 0 CHECK (uncertain IN (0, 1)),
+    snapshot TEXT NOT NULL,
+    gate_operation_id TEXT
+  )`;
+      yield* sql`CREATE TABLE gerrit_pending_clone_attempts (
+    project_id TEXT NOT NULL REFERENCES gerrit_pending_clones(project_id) ON DELETE CASCADE,
+    recovery_path TEXT NOT NULL,
+    PRIMARY KEY (project_id, recovery_path)
+  )`;
+      for (const id of [97, 102, 103, 106, 111, 120]) {
+        yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (${id}, 'GerritPendingClones')`;
+      }
+      yield* sql`INSERT INTO gerrit_pending_clones VALUES ('p', '/p', 'i', 'g', 1, '{"saved":true}', 'gate')`;
+      const beforeData = yield* gerritData;
+      assert.deepStrictEqual(
+        yield* runMigrations(),
+        migrationManifest.filter(([id]) => id >= 97),
+      );
+      assert.deepStrictEqual(yield* history, migrationManifest);
+      assert.deepStrictEqual(yield* gerritData, beforeData);
+      assert.deepStrictEqual(yield* runMigrations(), []);
+    }).pipe(Effect.provide(temporaryDatabase)),
+  );
+
+  it.effect(
+    "repairs a fork-recorded Gerrit row even when every manifest id is already recorded",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations();
+        yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id = 97`;
+        yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (97, 'GerritPendingClones')`;
+        assert.deepStrictEqual(yield* runMigrations(), [[97, "IssueTrackerBindings"]]);
+        assert.deepStrictEqual(yield* history, migrationManifest);
+      }).pipe(Effect.provide(temporaryDatabase)),
+  );
+
+  it.effect("refuses to drop a legacy Gerrit row whose tables are not the frozen schema", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 96 });
+      yield* sql`CREATE TABLE gerrit_pending_clones (
+    project_id TEXT PRIMARY KEY NOT NULL,
+    destination_path TEXT NOT NULL UNIQUE,
+    installation TEXT NOT NULL,
+    gerrit_project TEXT NOT NULL,
+    uncertain INTEGER NOT NULL DEFAULT 0,
+    snapshot TEXT NOT NULL,
+    gate_operation_id TEXT
+  )`;
+      yield* sql`CREATE TABLE gerrit_pending_clone_attempts (
+    project_id TEXT NOT NULL REFERENCES gerrit_pending_clones(project_id) ON DELETE CASCADE,
+    recovery_path TEXT NOT NULL,
+    PRIMARY KEY (project_id, recovery_path)
+  )`;
+      yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES (97, 'GerritPendingClones')`;
+      const before = yield* history;
+      const exit = yield* Effect.exit(runMigrations());
+      assert.isTrue(Exit.isFailure(exit));
+      assert.include(String(exit), "unexpected schema");
+      assert.deepStrictEqual(yield* history, before);
+    }).pipe(Effect.provide(temporaryDatabase)),
+  );
+
   it.effect("refuses to start when another migration took a V2 id", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
