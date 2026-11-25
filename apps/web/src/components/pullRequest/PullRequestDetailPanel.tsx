@@ -941,10 +941,9 @@ export function PullRequestDetailPanel({
       toastManager.add({
         type: "success",
         title: m(
-          msg(
-            "Revert {term, select, mr {merge request} cr {change} other {pull request}} opened",
-            { term: changeRequestTermKind(terminology) },
-          ),
+          msg("Revert {term, select, mr {merge request} cr {change} other {pull request}} opened", {
+            term: changeRequestTermKind(terminology),
+          }),
         ),
       });
     }
