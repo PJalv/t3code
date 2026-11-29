@@ -206,6 +206,8 @@ it("keeps a merge and a review on the head the reader was shown until they load 
       call?.input?.[key] === undefined ? [] : [call.input.expectedHeadSha],
     );
   const merge = async () => {
+    // The armed confirm disarms after 3 s of real time, which a slow click can outlast.
+    using _timers = fakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await screen.getByRole("button", { name: "Squash and merge" }).click();
     await screen.getByRole("button", { name: "Confirm merge?" }).click();
   };
