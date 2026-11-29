@@ -16,7 +16,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { ToastProvider } from "~/components/ui/toast";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { readPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
-import { act, render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 
 const { command, executeQuery, newThread, permissions, prepareThread, reads, shown } = vi.hoisted(
   () => ({
@@ -230,6 +230,8 @@ it("keeps a merge and a review on the head the reader was shown until they load 
       call?.input?.[key] === undefined ? [] : [call.input.expectedHeadSha],
     );
   const merge = async () => {
+    // The armed confirm disarms after 3 s of real time, which a slow click can outlast.
+    using _timers = fakeTimers();
     await screen.getByRole("button", { name: "Squash and merge" }).click();
     await screen.getByRole("button", { name: "Confirm merge?" }).click();
   };
