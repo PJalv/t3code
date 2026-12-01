@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { BUILD_MIGRATION_HEAD, recordedMigrations } from "../persistence/databaseMigrationHead.ts";
-import { skippedV2Migrations } from "../persistence/Migrations.ts";
+import { migrationManifest, skippedV2Migrations } from "../persistence/Migrations.ts";
 import { reconciledV2PreviewHistory } from "../persistence/reconcileV2PreviewMigration.ts";
 import type * as ProcessRunner from "../processRunner.ts";
 import {
@@ -66,8 +66,9 @@ export function runServicePreflight(input: {
       reason: `Could not read this database to confirm t3@${version} supports it.`,
     };
   }
+  const known = new Set<number>(migrationManifest.map(([id]) => id));
   const newer = recorded
-    .filter(({ id }) => id > BUILD_MIGRATION_HEAD)
+    .filter(({ id }) => id > BUILD_MIGRATION_HEAD && !known.has(id))
     .map(({ id, name }) => `${id}_${name}`);
   if (newer.length > 0) {
     return {

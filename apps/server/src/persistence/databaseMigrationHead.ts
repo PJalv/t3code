@@ -4,7 +4,12 @@ import * as NodeSqlite from "node:sqlite";
 
 import { migrationManifest } from "./Migrations.ts";
 
-export const BUILD_MIGRATION_HEAD = Math.max(...migrationManifest.map(([id]) => id));
+// Fork-only ids (9000 and up) are outside the numbering that releases compare.
+const isUpstreamId = (id: number) => id < 9000;
+
+export const BUILD_MIGRATION_HEAD = Math.max(
+  ...migrationManifest.map(([id]) => id).filter(isUpstreamId),
+);
 
 /** Migrations the database records, read-only. A missing or new database records none; one that
  * exists but cannot be read is null, since its history is unknown. */
@@ -45,5 +50,5 @@ export function databaseMigrationHead(databasePath: string): number | undefined 
   const recorded = recordedMigrations(databasePath);
   return recorded === null
     ? undefined
-    : Math.max(BUILD_MIGRATION_HEAD, ...recorded.map(({ id }) => id));
+    : Math.max(BUILD_MIGRATION_HEAD, ...recorded.map(({ id }) => id).filter(isUpstreamId));
 }
