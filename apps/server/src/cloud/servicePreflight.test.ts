@@ -75,7 +75,7 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
       expect(conflict.status).toBe("blocked");
       expect(conflict.status === "blocked" ? conflict.reason : "").toContain("ForkMigration");
       db.prepare("UPDATE effect_sql_migrations SET name = ? WHERE migration_id = ?").run(
-        migrationManifest.at(-1)![1],
+        migrationManifest.find(([id]) => id === BUILD_MIGRATION_HEAD)![1],
         BUILD_MIGRATION_HEAD,
       );
 
@@ -98,7 +98,18 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
           .status,
       ).toBe("ready");
 
-      const newerId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
+      // A newer fork build's id is unknown here, though upstream's head sits far below it.
+      const newerForkId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
+      insert.run(newerForkId, "FromNewerFork");
+      const forkResult = preflight();
+      expect(forkResult.status === "blocked" ? forkResult.reason : "").toContain(
+        `${newerForkId}_FromNewerFork`,
+      );
+      db.prepare("DELETE FROM effect_sql_migrations WHERE migration_id = ?").run(newerForkId);
+
+      // The recorded fork id must not hide the next upstream id.
+      const newerId =
+        Math.max(...migrationManifest.map(([id]) => id).filter((id) => id < 9000)) + 1;
       insert.run(newerId, "FromNightly");
       db.close();
       const result = preflight();
