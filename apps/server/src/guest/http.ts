@@ -5,12 +5,16 @@ import {
   GUEST_ITEM_ROUTE,
   GUEST_MEDIA_ROUTE,
   GUEST_RENDER_ROUTE,
+  GUEST_RESPOND_ROUTE,
   GUEST_ROUTE_PREFIX,
   GUEST_SHARE_PARAM,
   GUEST_MESSAGE_MAX_ATTACHMENT_BYTES,
   GUEST_MESSAGE_MAX_ATTACHMENTS,
   GUEST_SHARE_TTL_MS,
   GuestRedeemRequest,
+  GuestRespondRequest,
+  GuestStopRequest,
+  GUEST_STOP_ROUTE,
   GuestStreamEvent,
   GuestSubmitRequest,
   guestSessionCookieName,
@@ -44,6 +48,8 @@ const FILE_HEADERS = {
 
 const decodeRedeem = Schema.decodeUnknownEffect(GuestRedeemRequest);
 const decodeSubmit = Schema.decodeUnknownEffect(GuestSubmitRequest);
+const decodeStop = Schema.decodeUnknownEffect(GuestStopRequest);
+const decodeRespond = Schema.decodeUnknownEffect(GuestRespondRequest);
 // The owner's thread types hold DateTime values; the JSON codec writes them as strings.
 const encodeStreamEvent = Schema.encodeEffect(
   Schema.fromJsonString(Schema.toCodecJson(GuestStreamEvent)),
@@ -61,12 +67,14 @@ const errorResponse = (error: GuestShareAccessError) =>
       status:
         error.reason === "invalid" || error.reason === "inactive" || error.reason === "unavailable"
           ? 403
-          : error.reason === "empty" ||
-              error.reason === "too_many_files" ||
-              error.reason === "too_large" ||
-              error.reason === "unsupported_file"
-            ? 400
-            : 409,
+          : error.reason === "not_allowed"
+            ? 403
+            : error.reason === "empty" ||
+                error.reason === "too_many_files" ||
+                error.reason === "too_large" ||
+                error.reason === "unsupported_file"
+              ? 400
+              : 409,
       headers: NO_STORE,
     },
   );
@@ -198,6 +206,40 @@ const submitRoute = HttpRouter.add(
     // The parser's temporary files are removed once the response is ready.
     Effect.scoped,
   ),
+);
+
+/** A JSON control request from a full-trust guest, for the share its page names in `?share=`. */
+const controlRoute = <A extends { readonly shareId: string }>(
+  path: typeof GUEST_STOP_ROUTE | typeof GUEST_RESPOND_ROUTE,
+  decode: (input: unknown) => Effect.Effect<A, unknown>,
+  run: (
+    service: GuestShareService["Service"],
+    session: string,
+    body: A,
+  ) => Effect.Effect<void, GuestShareAccessError>,
+) =>
+  HttpRouter.add(
+    "POST",
+    path,
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const guestShares = yield* GuestShareService;
+      const shareId = requestedShareId(request);
+      const session = sessionFor(request, shareId);
+      yield* guestShares.check(session);
+      const body = yield* readJson.pipe(Effect.flatMap(decode), Effect.option);
+      if (body._tag === "None" || body.value.shareId !== shareId) return yield* badRequest;
+      yield* run(guestShares, session, body.value);
+      return HttpServerResponse.empty({ status: 204, headers: NO_STORE });
+    }).pipe(Effect.catchTags({ GuestShareAccessError: errorResponse })),
+  );
+
+const stopRoute = controlRoute(GUEST_STOP_ROUTE, decodeStop, (service, session, body) =>
+  service.stop(session, body),
+);
+
+const respondRoute = controlRoute(GUEST_RESPOND_ROUTE, decodeRespond, (service, session, body) =>
+  service.respond(session, body),
 );
 
 const streamRoute = HttpRouter.add(
@@ -356,6 +398,8 @@ export const layer = Layer.mergeAll(
   redeemRoute,
   sessionRoute,
   submitRoute,
+  stopRoute,
+  respondRoute,
   streamRoute,
   renderRoute,
   itemRoute,

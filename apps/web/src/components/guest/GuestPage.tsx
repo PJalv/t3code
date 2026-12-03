@@ -47,6 +47,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import type { TimelineRow } from "../chat/timelineRowContext";
 import { GuestHtmlRender } from "./GuestHtmlRender";
+import { GuestPendingRequests, GuestStopButton, useGuestComposerHint } from "./GuestControls";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import {
@@ -184,6 +185,8 @@ const STATUS_LABEL: Record<ThreadGuestMessageStatus, string> = {
   sent: msg("Sent", { $context: "message status" }),
   dismissed: msg("Not sent"),
 };
+// A full-trust message waits only until the server sends it on.
+const FULL_TRUST_PENDING_LABEL = msg("Sending...");
 
 /** Same column as the owner's timeline, so both views wrap text at the same width. */
 const LANE = "chat-content-lane px-4";
@@ -394,7 +397,10 @@ function NameForm({
         <T context="verb, join a shared thread">Join</T>
       </Button>
       <p className="text-xs text-muted-foreground">
-        <T>The owner sees your name and approves each message before the agent gets it.</T>
+        <T>
+          The owner sees your name. On most links, the owner approves each message before the agent
+          gets it.
+        </T>
       </p>
     </form>
   );
@@ -402,7 +408,7 @@ function NameForm({
 
 /** The owner's timeline, read-only, with the guest's own messages and composer below it. */
 function GuestThread({
-  view: { shareId, title, expiresAt, messages, model },
+  view: { shareId, title, expiresAt, messages, model, trust = "approve", viewerName },
   projection,
   awaitingRowIds,
   historyControls,
@@ -448,7 +454,12 @@ function GuestThread({
               <ol className="chat-content-lane flex flex-col gap-4 pb-4">
                 {unplaced.map((message) => (
                   <li key={message.id}>
-                    <UnplacedGuestMessage shareId={shareId} message={message} />
+                    <UnplacedGuestMessage
+                      shareId={shareId}
+                      message={message}
+                      viewerName={viewerName}
+                      fullTrust={trust === "full"}
+                    />
                   </li>
                 ))}
               </ol>
@@ -456,8 +467,17 @@ function GuestThread({
           }}
         >
           {({ scrollToEnd }) => (
-            <div className={cn(LANE, "shrink-0 pb-4")}>
-              <GuestComposer shareId={shareId} model={model} onSent={scrollToEnd} />
+            <div className={cn(LANE, "flex shrink-0 flex-col gap-2 pb-4")}>
+              {trust === "full" ? (
+                <GuestPendingRequests shareId={shareId} projection={projection} />
+              ) : null}
+              <GuestComposer
+                shareId={shareId}
+                model={model}
+                trust={trust}
+                projection={projection}
+                onSent={scrollToEnd}
+              />
             </div>
           )}
         </ReadOnlyThreadTimeline>
@@ -491,9 +511,14 @@ const openExpandedImage = (preview: ExpandedImagePreview) => {
 function UnplacedGuestMessage({
   shareId,
   message,
+  viewerName,
+  fullTrust,
 }: {
   readonly shareId: GuestShareView["shareId"];
   readonly message: ThreadGuestMessage;
+  /** The name this browser joined with; another guest's messages show their name instead. */
+  readonly viewerName: string | undefined;
+  readonly fullTrust: boolean;
 }) {
   // A dismissed message's files are deleted, so only their names remain.
   const served = message.status !== "dismissed";
@@ -502,7 +527,13 @@ function UnplacedGuestMessage({
   const url = (attachment: { readonly id: string }) => guestAttachmentUrl(shareId, attachment.id);
   return (
     <div className="flex flex-col items-end gap-1">
-      <GuestMessageName name={gt("You", { $context: "the guest's own messages" })} />
+      <GuestMessageName
+        name={
+          message.guestName !== undefined && message.guestName !== viewerName
+            ? message.guestName
+            : gt("You", { $context: "the guest's own messages" })
+        }
+      />
       <div
         className={cn(
           BUBBLE,
@@ -518,7 +549,13 @@ function UnplacedGuestMessage({
         />
         {message.text ? <span>{message.text}</span> : null}
       </div>
-      <p className="me-1 text-2xs text-muted-foreground">{m(STATUS_LABEL[message.status])}</p>
+      <p className="me-1 text-2xs text-muted-foreground">
+        {m(
+          fullTrust && message.status === "pending"
+            ? FULL_TRUST_PENDING_LABEL
+            : STATUS_LABEL[message.status],
+        )}
+      </p>
     </div>
   );
 }
@@ -573,10 +610,14 @@ function StagedImage({ file }: { readonly file: File }) {
 function GuestComposer({
   shareId,
   model,
+  trust,
+  projection,
   onSent,
 }: {
   readonly shareId: GuestShareView["shareId"];
   readonly model: GuestThreadModel;
+  readonly trust: "approve" | "full";
+  readonly projection: OrchestrationV2ThreadProjection;
   /** The guest's own message comes into view even if they had scrolled up, as the owner's does. */
   readonly onSent: () => void;
 }) {
@@ -589,6 +630,7 @@ function GuestComposer({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nextFileKey = useRef(0);
   const { resolvedTheme } = useTheme();
+  const hint = useGuestComposerHint(trust);
   const addFiles = (added: ReadonlyArray<File>) => {
     if (added.length === 0) return;
     const next = [
@@ -728,10 +770,11 @@ function GuestComposer({
             {error}
           </p>
         ) : (
-          <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            <T>The owner approves each message</T>
-          </p>
+          <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{hint}</p>
         )}
+        {trust === "full" ? (
+          <GuestStopButton shareId={shareId} projection={projection} onError={setError} />
+        ) : null}
         <button
           type="submit"
           aria-label={gt("Send", { $context: "verb, sends the message" })}

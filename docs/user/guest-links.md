@@ -1,6 +1,6 @@
 # Guest links
 
-Share a single thread with a teammate in their browser—no account required. Guests see messages and agent activity stream live, and any message they send waits for your approval before running.
+Share a single thread with teammates in their browser—no account required. Guests see messages and agent activity stream live. By default, any message they send waits for your approval before running; a full-trust link lets them drive the agent without you.
 
 ## Prerequisites and sharing
 
@@ -12,8 +12,9 @@ While the setting is off, every guest link on that machine stops working; links 
 expired work again when you turn it back on.
 
 1. Open the thread's menu (or command palette / mobile long-press) and choose **Share with guest**.
-2. Send the copied link to one person (works in one browser and expires after 24 hours).
-3. Guest messages appear at the end of the thread (**Request** in the sidebar). Choose **Send** to run as a normal turn (in the thread's current permission mode—review text and files first) or **Dismiss**.
+2. Choose what guests can do (see [Full trust](#full-trust)) and how many people can join (1 to 10).
+3. Send the copied link. Each person joins with their name in their own browser. The link expires after 24 hours.
+4. With the default setting, guest messages appear at the end of the thread (**Request** in the sidebar). Choose **Send** to run as a normal turn (in the thread's current permission mode—review text and files first) or **Dismiss**.
 
 Choose **Stop sharing** to end the link at once. Archiving or deleting the thread, or creating a new
 link, also ends it. Unlinking T3 Connect also ends the link when using T3 Connect. You can send or
@@ -44,8 +45,19 @@ open streams at their next access check, within 30 seconds. Restoring the same e
 browser return until expiry, unless you stopped sharing or replaced the link. With no custom endpoint,
 disconnecting T3 Connect pauses access; reconnecting on the same hostname restores it.
 
+## Full trust
+
+Choose **Full trust** when you create the link to let guests control the agent without you:
+
+- Their messages go straight to the agent, in the thread's current permission mode. They queue behind a running turn like your own messages.
+- They can stop the agent's current turn.
+- They can allow or decline the agent's approval requests and answer its questions. They cannot choose "always allow".
+- They cannot change the model, permission mode, or any setting.
+
+Full trust gives every guest on the link the same control you have over the conversation. Use it only with people you trust, and only on threads whose permission mode you are comfortable with. To change a link's trust, create a new link; it ends the current one.
+
 ## What guests can see and attach
 
 - **Visible**: Thread messages, files, agent replies, images, reasoning, plans, questions, and command output. Anything the agent printed is visible—only share threads you're comfortable exposing.
-- **Restricted**: No diffs, file browser, model switching, forking, reverting, or answering approvals/questions.
+- **Restricted**: No diffs, file browser, model switching, forking, or reverting. Only full-trust guests can stop the agent and answer approvals and questions.
 - **Attachments**: Up to 4 files (10 MB total) per message (PNG, JPEG, GIF, WebP images + other files), up to 20 MB total across pending unapproved messages. Dismissing or ending the link deletes pending files.

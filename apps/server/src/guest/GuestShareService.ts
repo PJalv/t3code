@@ -9,8 +9,12 @@ import {
   type GuestShareCreateResult,
   GuestShareId,
   type GuestRedeemRequest,
+  type GuestRespondRequest,
+  type GuestStopRequest,
   type GuestStreamEvent,
   type GuestSubmitRequest,
+  guestShareTrust,
+  MessageId,
   type OrchestrationV2AppThread,
   type OrchestrationV2CommandOutputFrame,
   type OrchestrationV2DomainEvent,
@@ -48,6 +52,7 @@ import { CloudManagedEndpointRuntime } from "../cloud/ManagedEndpointRuntime.ts"
 import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import { latestActiveRun } from "../orchestration-v2/ThreadManagementService.ts";
 import { coalesceThreadLiveStream } from "../orchestration-v2/ThreadLiveEventCoalescer.ts";
 import { buildBoundedThreadStreamSnapshot } from "../orchestration-v2/ThreadStream.ts";
 import {
@@ -90,6 +95,7 @@ const GUEST_ACCESS_MESSAGES = {
   too_large: "Attached files can total up to 10 MB per message.",
   unsupported_file: "This file cannot be attached. Images must be PNG, JPEG, GIF, or WebP.",
   files_busy: GUEST_FAILURE.filesBusy,
+  not_allowed: "This link does not let guests control the agent.",
 } as const;
 
 /** What a guest is told. The message comes from `reason`, never from a cause. */
@@ -109,6 +115,7 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
       "too_large",
       "unsupported_file",
       "files_busy",
+      "not_allowed",
     ]),
   },
 ) {
@@ -132,6 +139,8 @@ const SessionClaims = Schema.Struct({
   kind: Schema.Literal("session"),
   threadId: ThreadId,
   shareId: GuestShareId,
+  /** The name this browser joined with. Absent from sessions issued before links had several guests. */
+  guestName: Schema.optional(Schema.String),
 });
 type SessionClaims = typeof SessionClaims.Type;
 const decodeSessionClaims = Schema.decodeUnknownOption(Schema.fromJsonString(SessionClaims));
@@ -158,6 +167,16 @@ export class GuestShareService extends Context.Service<
       session: string,
       request: GuestSubmitRequest,
       uploads: ReadonlyArray<GuestUpload>,
+    ) => Effect.Effect<void, GuestShareAccessError>;
+    /** Stops the thread's active run, for a full-trust share. Succeeds when nothing runs. */
+    readonly stop: (
+      session: string,
+      request: GuestStopRequest,
+    ) => Effect.Effect<void, GuestShareAccessError>;
+    /** Answers one of the agent's pending approvals or questions, for a full-trust share. */
+    readonly respond: (
+      session: string,
+      request: GuestRespondRequest,
     ) => Effect.Effect<void, GuestShareAccessError>;
     readonly stream: (
       session: string,
@@ -348,7 +367,7 @@ const make = Effect.gen(function* () {
     ) {
       return yield* inactive;
     }
-    return { thread, share };
+    return { thread, share, claims: claims.value };
   });
 
   const create = Effect.fn("GuestShareService.create")(function* (input: GuestShareCreateInput) {
@@ -370,6 +389,8 @@ const make = Effect.gen(function* () {
         shareId,
         host,
         expiresAt,
+        ...(input.trust === undefined ? {} : { trust: input.trust }),
+        ...(input.maxGuests === undefined ? {} : { maxGuests: input.maxGuests }),
       })
       .pipe(Effect.mapError(() => new GuestShareCreateError({ reason: "thread_unavailable" })));
     const { thread } = yield* orchestrator
@@ -393,7 +414,12 @@ const make = Effect.gen(function* () {
     });
     // Guests have no client connection, so their events carry no surface.
     yield* analytics.record("feature.used", { feature: "guest_share.join" });
-    const token = yield* signSession({ kind: "session", threadId: thread.id, shareId: share.id });
+    const token = yield* signSession({
+      kind: "session",
+      threadId: thread.id,
+      shareId: share.id,
+      guestName: request.name,
+    });
     return { token, shareId: share.id };
   });
 
@@ -472,7 +498,7 @@ const make = Effect.gen(function* () {
     request: GuestSubmitRequest,
     uploads: ReadonlyArray<GuestUpload>,
   ) {
-    const { thread, share } = yield* authorize(session, "session");
+    const { thread, share, claims } = yield* authorize(session, "session");
     if (request.shareId !== share.id) {
       return yield* new GuestShareAccessError({ reason: "stale_page" });
     }
@@ -480,18 +506,101 @@ const make = Effect.gen(function* () {
       return yield* new GuestShareAccessError({ reason: "empty" });
     }
     const attachments = yield* storeUploads(thread.id, uploads);
+    const guestMessageId = GuestMessageId.make(yield* random.uuidV4());
     yield* dispatchGuestCommand({
       type: "thread.guest-message.submit",
       commandId: yield* commandId("submit"),
       threadId: thread.id,
       shareId: share.id,
-      guestMessageId: GuestMessageId.make(yield* random.uuidV4()),
+      guestMessageId,
       text: request.text,
       ...(attachments.length === 0 ? {} : { attachments }),
+      ...(claims.guestName === undefined ? {} : { guestName: claims.guestName }),
     }).pipe(Effect.onError(() => removeStored(attachments)));
     yield* analytics.record("feature.used", {
       feature: "guest_message.submit",
       variant: attachments.length === 0 ? "text_only" : "with_files",
+    });
+    if (guestShareTrust(share) === "full") {
+      // The same send the owner's Send button makes. If it fails, the message stays waiting and
+      // the owner can still send or dismiss it.
+      const sendId = yield* commandId("send");
+      yield* orchestrator
+        .dispatch({
+          type: "message.dispatch",
+          commandId: sendId,
+          threadId: thread.id,
+          messageId: MessageId.make(sendId),
+          guestMessageId,
+          text: "",
+          attachments,
+          dispatchMode: { type: "queue_after_active" },
+          createdBy: "user",
+          creationSource: "server",
+        })
+        .pipe(Effect.ignore);
+    }
+  });
+
+  /** A full-trust session, on the share its page shows. */
+  const authorizeControl = Effect.fn("GuestShareService.authorizeControl")(function* (
+    session: string,
+    shareId: GuestShareId,
+  ) {
+    const authorized = yield* authorize(session, "session");
+    if (shareId !== authorized.share.id) {
+      return yield* new GuestShareAccessError({ reason: "stale_page" });
+    }
+    if (guestShareTrust(authorized.share) !== "full") {
+      return yield* new GuestShareAccessError({ reason: "not_allowed" });
+    }
+    return authorized;
+  });
+
+  const stop = Effect.fn("GuestShareService.stop")(function* (
+    session: string,
+    request: GuestStopRequest,
+  ) {
+    const { thread, claims } = yield* authorizeControl(session, request.shareId);
+    const { runs } = yield* orchestrator
+      .getThreadRecords(thread.id, ["runs"])
+      .pipe(Effect.mapError(() => inactive));
+    const run = latestActiveRun({ runs });
+    if (run === undefined) return;
+    yield* dispatchGuestCommand({
+      type: "run.interrupt",
+      commandId: yield* commandId("stop"),
+      threadId: thread.id,
+      runId: run.id,
+      reason: `Stopped by guest ${claims.guestName ?? thread.guestShare?.guestName ?? "Guest"}`,
+    });
+  });
+
+  const respond = Effect.fn("GuestShareService.respond")(function* (
+    session: string,
+    request: GuestRespondRequest,
+  ) {
+    const { thread } = yield* authorizeControl(session, request.shareId);
+    const { runtimeRequests } = yield* orchestrator
+      .getThreadRecords(thread.id, ["runtimeRequests"], { runtimeRequestStatuses: ["pending"] })
+      .pipe(Effect.mapError(() => inactive));
+    const pending = runtimeRequests.find(
+      (candidate) => candidate.id === request.requestId && candidate.status === "pending",
+    );
+    // A guest answers only what the agent asks of this thread, while it still waits.
+    if (
+      pending === undefined ||
+      (request.decision === undefined) === (request.answers === undefined)
+    ) {
+      return yield* new GuestShareAccessError({ reason: "unavailable" });
+    }
+    yield* dispatchGuestCommand({
+      type: "runtime-request.respond",
+      commandId: yield* commandId("respond"),
+      threadId: thread.id,
+      requestId: pending.id,
+      ...(request.decision === undefined ? {} : { decision: request.decision }),
+      ...(request.answers === undefined ? {} : { answers: request.answers }),
     });
   });
 
@@ -547,7 +656,7 @@ const make = Effect.gen(function* () {
    * wire events, batched the same way. Only the share's own state is added.
    */
   const stream = Effect.fn("GuestShareService.stream")(function* (session: string) {
-    const { thread, share } = yield* authorize(session, "session");
+    const { thread, share, claims } = yield* authorize(session, "session");
     const snapshot = yield* orchestrator
       .getThreadSnapshotWindow(thread.id, {
         rowLimit: SNAPSHOT_ROW_LIMIT,
@@ -565,7 +674,11 @@ const make = Effect.gen(function* () {
     // Read once; a provider configured mid-share shows after the guest reconnects.
     const providers = yield* providerRegistry.getProviders;
     const viewOf = (current: OrchestrationV2AppThread) =>
-      guestShareView(current, guestThreadModel(current.modelSelection, providers));
+      guestShareView(
+        current,
+        guestThreadModel(current.modelSelection, providers),
+        claims.guestName ?? null,
+      );
     const initialView = viewOf(snapshot.projection.thread);
     if (initialView === null) return yield* inactive;
 
@@ -810,6 +923,8 @@ const make = Effect.gen(function* () {
     redeem,
     check,
     submit,
+    stop,
+    respond,
     stream,
     render,
     item,
