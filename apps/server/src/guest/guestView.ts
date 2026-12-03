@@ -20,10 +20,14 @@ export function guestThreadModel(
   };
 }
 
-/** The share as its guest sees it, or null before the guest has joined. */
+/**
+ * The share as its guest sees it, or null before anyone has joined. `viewerName` is the name the
+ * viewing browser joined with, when its session carries one.
+ */
 export function guestShareView(
   thread: OrchestrationV2AppThread,
   model: GuestThreadModel,
+  viewerName: string | null = null,
 ): GuestShareView | null {
   const share = thread.guestShare;
   if (!share || share.guestName === null) return null;
@@ -34,5 +38,7 @@ export function guestShareView(
     expiresAt: share.expiresAt,
     messages: share.messages,
     model,
+    ...(share.trust === undefined ? {} : { trust: share.trust }),
+    ...(viewerName === null || viewerName.trim() === "" ? {} : { viewerName: viewerName.trim() }),
   };
 }

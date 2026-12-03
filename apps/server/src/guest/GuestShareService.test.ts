@@ -6,6 +6,7 @@ import {
   CommandId,
   EventId,
   GUEST_SHARE_TTL_MS,
+  type GuestShareCreateInput,
   type GuestStreamEvent,
   MessageId,
   type OrchestrationV2ThreadHistoryPage,
@@ -14,6 +15,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -1449,4 +1451,90 @@ it.effect(
         "unavailable",
       );
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+);
+
+const shareWith = Effect.fn(function* (
+  options: Pick<GuestShareCreateInput, "trust" | "maxGuests">,
+) {
+  const shared = yield* shareThread;
+  // A second link on the thread replaces the first one.
+  const { url } = yield* shared.guestShares.create({ threadId, ...options });
+  return { ...shared, credential: url.slice(url.indexOf("#") + 1) };
+});
+
+it.effect("admits as many guests as the link allows and names each one's messages", () =>
+  Effect.gen(function* () {
+    const { guestShares, credential } = yield* shareWith({ maxGuests: 2 });
+    yield* guestShares.redeem({ credential, name: "Sam" });
+    const { token: ana, shareId } = yield* guestShares.redeem({ credential, name: "Ana" });
+    const third = yield* Effect.exit(guestShares.redeem({ credential, name: "Eve" }));
+    assert.isTrue(Exit.isFailure(third));
+
+    yield* guestShares.submit(ana, { shareId, text: "From Ana" }, []);
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const share = (yield* orchestrator.getThreadRecords(threadId, [])).thread.guestShare!;
+    assert.equal(share.guestName, "Sam");
+    assert.deepEqual(share.guests, ["Sam", "Ana"]);
+    assert.deepInclude(share.messages[0], {
+      text: "From Ana",
+      guestName: "Ana",
+      status: "pending",
+    });
+
+    // Ana's page knows which messages are her own.
+    const [first] = Array.from(
+      yield* Stream.runCollect(Stream.take(yield* guestShares.stream(ana), 1)),
+    );
+    assert.deepInclude(first?.type === "view" ? first.view : undefined, { viewerName: "Ana" });
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("sends a full-trust guest's message to the agent without the owner", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares, credential } = yield* shareWith({ trust: "full" });
+    const { token: session, shareId } = yield* guestShares.redeem({ credential, name: "Sam" });
+    yield* guestShares.submit(session, { shareId, text: "Run the tests" }, []);
+
+    const [message] = yield* waitingMessages;
+    assert.equal(message?.status, "sent");
+    const items = (yield* orchestrator.getThreadSnapshotWindow(threadId, {
+      rowLimit: 20,
+    })).projection.visibleTurnItems.map((entry) => entry.item);
+    const sent = items.find(
+      (item) => item.type === "user_message" && item.context?.guest?.guestMessageId === message!.id,
+    );
+    assert.deepInclude(sent?.type === "user_message" ? sent.context?.guest : undefined, {
+      name: "Sam",
+      text: "Run the tests",
+    });
+    // Stop works for this guest; a request the agent never made cannot be answered.
+    assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.stop(session, { shareId }))));
+    const answered = yield* Effect.exit(
+      guestShares.respond(session, {
+        shareId,
+        requestId: RuntimeRequestId.make("request:unknown"),
+        decision: "accept",
+      }),
+    );
+    assert.isTrue(Exit.isFailure(answered));
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("keeps an approve link's guest from stopping or answering the agent", () =>
+  Effect.gen(function* () {
+    const { guestShares, session, shareId } = yield* joinedGuest;
+    const stopped = yield* Effect.flip(guestShares.stop(session, { shareId }));
+    assert.equal(stopped.reason, "not_allowed");
+    const answered = yield* Effect.flip(
+      guestShares.respond(session, {
+        shareId,
+        requestId: RuntimeRequestId.make("request:any"),
+        decision: "accept",
+      }),
+    );
+    assert.equal(answered.reason, "not_allowed");
+    // The message still waits for the owner.
+    yield* guestShares.submit(session, { shareId, text: "Please" }, []);
+    assert.equal((yield* waitingMessages)[0]?.status, "pending");
+  }).pipe(Effect.provide(layerTest)),
 );

@@ -5,8 +5,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadGuestShare, ThreadId } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import {
+  type EnvironmentId,
+  GUEST_SHARE_MAX_GUESTS,
+  guestShareGuestNames,
+  type ThreadGuestShare,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { msg, part, plural, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import { useMemo, useState } from "react";
 import { Platform, ScrollView, Share, View } from "react-native";
@@ -16,6 +22,9 @@ import { AppBar } from "../../components/ui/AppBar";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { ListSection } from "../../components/ui/ListSection";
+import { ListToggleRow } from "../../components/ui/ListToggleRow";
+import { NumberField } from "../../components/ui/NumberField";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SheetHeader } from "../../components/ui/SheetHeader";
@@ -72,6 +81,8 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     reportFailure: false,
   });
   const [state, setState] = useState<CreateState>({ status: "idle" });
+  const [fullTrust, setFullTrust] = useState(false);
+  const [maxGuests, setMaxGuests] = useState(1);
   const [copiedAtMs, setCopiedAtMs] = useState<number | null>(null);
   const copyFeedbackEnded = useDeadlinePassed(
     copiedAtMs === null ? null : copiedAtMs + COPY_FEEDBACK_DURATION_MS,
@@ -88,7 +99,10 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
       return;
     }
     setState({ status: "creating" });
-    const result = await createGuestShare({ environmentId, input: { threadId } });
+    const result = await createGuestShare({
+      environmentId,
+      input: { threadId, trust: fullTrust ? "full" : "approve", maxGuests },
+    });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
       return;
@@ -130,7 +144,8 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     (thread === null ||
       DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
         Date.parse(state.share.createdAt) ||
-      (activeShare?.id === state.share.id && activeShare.guestName === null))
+      (activeShare?.id === state.share.id &&
+        guestShareGuestNames(activeShare).length < (activeShare.maxGuests ?? 1)))
       ? state
       : null;
 
@@ -151,7 +166,13 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             </View>
             <Text className="px-1 text-xs text-foreground-muted">
-              <T>Send it to one person. It works once and expires in 24 hours.</T>
+              {gt`${plural(
+                { count: createdLink.share.maxGuests ?? 1 },
+                {
+                  "=1": "Send it to one person. It expires in 24 hours.",
+                  other: part`Up to ${{ count: createdLink.share.maxGuests ?? 1 }} people can join with it. It expires in 24 hours.`,
+                },
+              )}`}
             </Text>
           </View>
           <View className="flex-row gap-3">
@@ -186,8 +207,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
             </View>
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
               <T>
-                The guest sees the thread as you do, including command output and the agent's
-                reasoning. Each message they send waits for you.
+                Guests see the thread as you do, including command output and the agent's reasoning.
               </T>
             </Text>
           </View>
@@ -206,7 +226,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             ) : (
               <Text className="text-sm text-foreground">
-                <T>The link works once and expires in 24 hours.</T>
+                <T>The link expires in 24 hours.</T>
               </Text>
             )}
             {hasPendingMessages ? (
@@ -218,6 +238,28 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               </Text>
             ) : null}
           </View>
+          <ListSection>
+            <ListToggleRow
+              icon="person.fill.checkmark"
+              label={gt`Full trust`}
+              description={
+                fullTrust
+                  ? gt`Guest messages go straight to the agent. Guests can also stop it and answer its approvals and questions. They cannot change the model or mode.`
+                  : gt`Guest messages wait until you send or dismiss them.`
+              }
+              disabled={creating}
+              value={fullTrust}
+              onValueChange={setFullTrust}
+            />
+          </ListSection>
+          <NumberField
+            label={gt`People who can join`}
+            min={1}
+            max={GUEST_SHARE_MAX_GUESTS}
+            value={maxGuests}
+            disabled={creating}
+            onValueChange={setMaxGuests}
+          />
           <Button
             label={
               creating

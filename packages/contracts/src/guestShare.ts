@@ -5,15 +5,18 @@ import {
   GuestMessageId,
   GuestShareId,
   IsoDateTime,
+  PositiveInt,
+  RuntimeRequestId,
   ThreadId,
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
+import { ProviderUserInputAnswers } from "./providerPolicy.ts";
 
 /**
- * A guest share lets one unauthenticated browser watch a thread over T3 Connect and propose
- * messages the owner must send or dismiss. The thread projection holds this public state; the
- * credentials are derived from the share id with a server key and never stored.
+ * A guest share lets up to `maxGuests` unauthenticated browsers watch a thread and send messages
+ * (see `GuestShareTrust`). The thread projection holds this public state; credentials are derived
+ * from the share id with a server key and never stored.
  */
 export const GUEST_SHARE_TTL_MS = 24 * 60 * 60 * 1000;
 export const GUEST_MESSAGE_MAX_LENGTH = 4_000;
@@ -26,6 +29,16 @@ export const GUEST_MESSAGE_MAX_ATTACHMENTS = 4;
 export const GUEST_MESSAGE_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 /** Total size of the files in a share's waiting messages, so a guest cannot fill the disk. */
 export const GUEST_PENDING_ATTACHMENT_BYTES_LIMIT = 20 * 1024 * 1024;
+/** How many people one link can admit. */
+export const GUEST_SHARE_MAX_GUESTS = 10;
+
+/**
+ * `approve`: the owner sends or dismisses each guest message. `full`: guest messages go straight
+ * to the agent, and guests can stop a run and answer the agent's approvals and questions. Neither
+ * lets a guest change the thread's model, mode, or settings.
+ */
+export const GuestShareTrust = Schema.Literals(["approve", "full"]);
+export type GuestShareTrust = typeof GuestShareTrust.Type;
 
 export const ThreadGuestMessageStatus = Schema.Literals(["pending", "sent", "dismissed"]);
 export type ThreadGuestMessageStatus = typeof ThreadGuestMessageStatus.Type;
@@ -37,6 +50,8 @@ export const ThreadGuestMessage = Schema.Struct({
   submittedAt: IsoDateTime,
   /** The thread's attachments, deleted if the message is dismissed. Absent on older messages. */
   attachments: Schema.optional(Schema.Array(ChatAttachment)),
+  /** Who sent it. Absent on older messages, which came from the share's only guest. */
+  guestName: Schema.optional(TrimmedNonEmptyString),
 });
 export type ThreadGuestMessage = typeof ThreadGuestMessage.Type;
 
@@ -46,16 +61,37 @@ export const ThreadGuestShare = Schema.Struct({
   host: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
   expiresAt: IsoDateTime,
-  /** Set once, when the guest redeems the link. */
+  /** The first guest's name, set when the link is first redeemed. */
   guestName: Schema.NullOr(TrimmedNonEmptyString),
   messages: Schema.Array(ThreadGuestMessage),
+  /** Absent on older shares, which are `approve`. */
+  trust: Schema.optional(GuestShareTrust),
+  /** How many people can join. Absent on older shares, which admit one. */
+  maxGuests: Schema.optional(PositiveInt),
+  /** Everyone who joined, in order. Absent on older shares, whose only guest is `guestName`. */
+  guests: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
 });
 export type ThreadGuestShare = typeof ThreadGuestShare.Type;
 
 export const pendingGuestMessageCount = (share: ThreadGuestShare | null | undefined): number =>
   share?.messages.filter((message) => message.status === "pending").length ?? 0;
 
-export const GuestShareCreateInput = Schema.Struct({ threadId: ThreadId });
+export const guestShareTrust = (share: Pick<ThreadGuestShare, "trust">): GuestShareTrust =>
+  share.trust ?? "approve";
+
+export const guestShareMaxGuests = (share: Pick<ThreadGuestShare, "maxGuests">): number =>
+  share.maxGuests ?? 1;
+
+/** Everyone who joined the share, in join order. */
+export const guestShareGuestNames = (
+  share: Pick<ThreadGuestShare, "guestName" | "guests">,
+): ReadonlyArray<string> => share.guests ?? (share.guestName === null ? [] : [share.guestName]);
+
+export const GuestShareCreateInput = Schema.Struct({
+  threadId: ThreadId,
+  trust: Schema.optional(GuestShareTrust),
+  maxGuests: Schema.optional(PositiveInt.check(Schema.isLessThanOrEqualTo(GUEST_SHARE_MAX_GUESTS))),
+});
 export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
 
 export const GuestShareCreateResult = Schema.Struct({
@@ -117,6 +153,23 @@ export const GuestSubmitRequest = Schema.Struct({
 });
 export type GuestSubmitRequest = typeof GuestSubmitRequest.Type;
 
+/**
+ * A full-trust guest's answer to one of the agent's pending requests: a `decision` for an
+ * approval, or `answers` keyed by question id for a question.
+ */
+export const GuestRespondRequest = Schema.Struct({
+  shareId: GuestShareId,
+  requestId: RuntimeRequestId,
+  /** "Always allow" (`acceptForSession`, `acceptAlways`) changes the owner's settings, so a guest cannot choose it. */
+  decision: Schema.optional(Schema.Literals(["accept", "decline", "cancel"])),
+  answers: Schema.optional(ProviderUserInputAnswers),
+});
+export type GuestRespondRequest = typeof GuestRespondRequest.Type;
+
+/** A full-trust guest's request to stop the thread's active run. */
+export const GuestStopRequest = Schema.Struct({ shareId: GuestShareId });
+export type GuestStopRequest = typeof GuestStopRequest.Type;
+
 export const GUEST_ROUTE_PREFIX = "/api/guest";
 /** The guest page and guest routes name the share they mean with this query parameter. */
 export const GUEST_SHARE_PARAM = "share";
@@ -147,3 +200,7 @@ export const GUEST_ATTACHMENT_ROUTE = `${GUEST_ROUTE_PREFIX}/attachment`;
  * `?share=<share id>&path=<absolute path>`.
  */
 export const GUEST_MEDIA_ROUTE = `${GUEST_ROUTE_PREFIX}/media`;
+/** A full-trust guest stops the active run: `?share=<share id>`, body `GuestStopRequest`. */
+export const GUEST_STOP_ROUTE = `${GUEST_ROUTE_PREFIX}/stop`;
+/** A full-trust guest answers a pending request: `?share=<share id>`, body `GuestRespondRequest`. */
+export const GUEST_RESPOND_ROUTE = `${GUEST_ROUTE_PREFIX}/respond`;

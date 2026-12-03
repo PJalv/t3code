@@ -4,6 +4,9 @@ import {
   GUEST_RESOLVED_MESSAGE_LIMIT,
   type GuestMessageAttribution,
   type GuestMessageId,
+  guestShareGuestNames,
+  guestShareMaxGuests,
+  guestShareTrust,
   type OrchestrationMessageContext,
   type OrchestrationV2AppThread,
   type OrchestrationV2ServerCommand,
@@ -123,6 +126,8 @@ export function decideGuestShareCommand(input: {
         expiresAt: command.expiresAt,
         guestName: null,
         messages: [],
+        ...(command.trust === undefined ? {} : { trust: command.trust }),
+        ...(command.maxGuests === undefined ? {} : { maxGuests: command.maxGuests }),
       });
     }
     case "thread.guest-share.close":
@@ -131,8 +136,13 @@ export function decideGuestShareCommand(input: {
       if (share === null || share.id !== command.shareId || isExpired(share, now)) {
         return Result.fail(GUEST_FAILURE.inactive);
       }
-      if (share.guestName !== null) return Result.fail(GUEST_FAILURE.used);
-      return withShare({ ...share, guestName: command.guestName });
+      const joined = guestShareGuestNames(share);
+      if (joined.length >= guestShareMaxGuests(share)) return Result.fail(GUEST_FAILURE.used);
+      return withShare({
+        ...share,
+        guestName: share.guestName ?? command.guestName,
+        guests: [...joined, command.guestName],
+      });
     }
     case "thread.guest-message.submit": {
       if (
@@ -143,9 +153,10 @@ export function decideGuestShareCommand(input: {
       ) {
         return Result.fail(GUEST_FAILURE.inactive);
       }
+      // Each guest who can join gets the same room to wait in.
       if (
         share.messages.filter((message) => message.status === "pending").length >=
-        GUEST_PENDING_MESSAGE_LIMIT
+        GUEST_PENDING_MESSAGE_LIMIT * guestShareMaxGuests(share)
       ) {
         return Result.fail(GUEST_FAILURE.busy);
       }
@@ -167,6 +178,7 @@ export function decideGuestShareCommand(input: {
             status: "pending",
             submittedAt: DateTime.formatIso(now),
             ...(attachments.length === 0 ? {} : { attachments }),
+            ...(command.guestName === undefined ? {} : { guestName: command.guestName }),
           },
         ]),
       };
@@ -195,8 +207,9 @@ export function decideGuestShareCommand(input: {
 
 /**
  * Marks a guest message sent. `text` is what the agent receives: it names the guest so the agent
- * does not mistake it for the owner's words, and so a guest cannot start a slash command.
- * `guest` lets clients show the guest's own text with their name beside it.
+ * does not mistake it for the owner's words, and so a guest cannot start a slash command. It also
+ * says whether the owner reviewed it. `guest` lets clients show the guest's own text with their
+ * name beside it.
  */
 export function decideGuestMessageSend(input: {
   readonly thread: OrchestrationV2AppThread;
@@ -213,11 +226,13 @@ export function decideGuestMessageSend(input: {
   const share = input.thread.guestShare ?? null;
   if (share === null) return Result.fail("This thread has no guest link.");
   const message = share.messages.find((candidate) => candidate.id === input.guestMessageId);
-  const name = share.guestName ?? "Guest";
+  const name = message?.guestName ?? share.guestName ?? "Guest";
   const guestText = message?.text ?? "";
+  const delivery =
+    guestShareTrust(share) === "full" ? "sent without owner review" : "sent by the owner";
   return Result.map(resolveMessage(share, input.guestMessageId, "sent"), (next) => ({
     thread: { ...input.thread, guestShare: next, updatedAt: input.now },
-    text: `Message from guest ${name}, sent by the owner:\n\n${guestText}`,
+    text: `Message from guest ${name}, ${delivery}:\n\n${guestText}`,
     guest: { guestMessageId: input.guestMessageId, name, text: guestText, shareId: share.id },
   }));
 }

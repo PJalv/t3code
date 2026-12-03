@@ -6,7 +6,11 @@ import {
 import {
   AuthOrchestrationOperateScope,
   type ChatAttachment,
+  GUEST_SHARE_MAX_GUESTS,
   type GuestMessageId,
+  type GuestShareTrust,
+  guestShareGuestNames,
+  guestShareTrust,
   type ScopedThreadRef,
   type ThreadGuestShare,
 } from "@t3tools/contracts";
@@ -35,6 +39,8 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
+import { Radio, RadioGroup } from "../ui/radio-group";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { type ChatFileAttachment, isImageAttachment } from "../../types";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -87,12 +93,14 @@ function GuestShareDialog({
     },
   });
   const [state, setState] = useState<CreateState>({ status: "idle" });
+  const [trust, setTrust] = useState<GuestShareTrust>("approve");
+  const [maxGuests, setMaxGuests] = useState(1);
 
   const create = async () => {
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId },
+      input: { threadId: threadRef.threadId, trust, maxGuests },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url });
@@ -123,8 +131,8 @@ function GuestShareDialog({
           </DialogTitle>
           <DialogDescription>
             <T>
-              The guest sees the thread as you do, including command output and the agent&apos;s
-              reasoning. Each message they send waits for you.
+              Guests see the thread as you do, including command output and the agent&apos;s
+              reasoning.
             </T>
           </DialogDescription>
         </DialogHeader>
@@ -143,11 +151,64 @@ function GuestShareDialog({
               </Button>
             </div>
           ) : (
-            <p className="text-muted-foreground text-sm">
-              {activeShare !== null
-                ? gt`A new link ends the current one.`
-                : gt`The link works once and expires in 24 hours.`}
-            </p>
+            <div className="flex flex-col gap-4">
+              <RadioGroup
+                value={trust}
+                onValueChange={(value) => setTrust(value as GuestShareTrust)}
+                aria-label={gt`What guests can do`}
+                disabled={state.status === "creating"}
+              >
+                <label className="flex items-start gap-2 text-sm">
+                  <Radio value="approve" className="mt-0.5" />
+                  <span className="flex flex-col">
+                    <T>You approve each message</T>
+                    <span className="text-muted-foreground text-xs">
+                      <T>Guest messages wait until you send or dismiss them.</T>
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <Radio value="full" className="mt-0.5" />
+                  <span className="flex flex-col">
+                    <T>Full trust</T>
+                    <span className="text-muted-foreground text-xs">
+                      <T>
+                        Guest messages go straight to the agent. Guests can also stop it and answer
+                        its approvals and questions. They cannot change the model or mode.
+                      </T>
+                    </span>
+                  </span>
+                </label>
+              </RadioGroup>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-sm" id="guest-share-max-guests">
+                  <T>People who can join</T>
+                </span>
+                <div className="w-20">
+                  <NumberField
+                    value={maxGuests}
+                    min={1}
+                    max={GUEST_SHARE_MAX_GUESTS}
+                    size="sm"
+                    disabled={state.status === "creating"}
+                    onValueChange={(value) => {
+                      if (value !== null && Number.isInteger(value)) {
+                        setMaxGuests(Math.min(GUEST_SHARE_MAX_GUESTS, Math.max(1, value)));
+                      }
+                    }}
+                  >
+                    <NumberFieldGroup>
+                      <NumberFieldInput aria-labelledby="guest-share-max-guests" />
+                    </NumberFieldGroup>
+                  </NumberField>
+                </div>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                {activeShare !== null
+                  ? gt`A new link ends the current one.`
+                  : gt`The link expires in 24 hours.`}
+              </p>
+            </div>
           )}
           {state.status === "failed" ? (
             <p role="alert" className="text-destructive text-xs">
@@ -227,11 +288,16 @@ function GuestShareStatus({ share }: { readonly share: ThreadGuestShare }) {
       </span>
     );
   }
+  const names = guestShareGuestNames(share);
+  const fullTrust = guestShareTrust(share) === "full";
   return (
     <span>
-      {share.guestName !== null
-        ? gt`${{ guestName: share.guestName }} is a guest`
-        : gt`Guest link active`}
+      {names.length > 1
+        ? gt`${{ names: names.join(", ") }} are guests`
+        : share.guestName !== null
+          ? gt`${{ guestName: share.guestName }} is a guest`
+          : gt`Guest link active`}
+      {fullTrust ? ` · ${gt`Full trust`}` : null}
     </span>
   );
 }
@@ -270,7 +336,7 @@ export function GuestPendingMessages({
     }),
   );
   if (share === null || pending.length === 0) return null;
-  const guestName = share.guestName ?? gt`Guest`;
+  const fallbackName = share.guestName ?? gt`Guest`;
   const openImage = (attachment: ChatAttachment) => {
     const preview = buildExpandedImagePreview(
       images.map((image) => ({ ...image, previewUrl: imageUrlById.get(image.id) ?? "" })),
@@ -306,6 +372,7 @@ export function GuestPendingMessages({
     >
       {pending.map((message) => {
         const busy = busyIds.has(message.id);
+        const guestName = message.guestName ?? fallbackName;
         return (
           <li key={message.id} className="flex flex-col items-end gap-1">
             <GuestMessageName name={guestName} />
