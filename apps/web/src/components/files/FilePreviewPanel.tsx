@@ -90,6 +90,7 @@ import { buildFileReviewComment, type ReviewCommentContext } from "~/reviewComme
 import { assetEnvironment } from "~/state/assets";
 import { useFileDownload } from "./useFileDownload";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
+import { assetGrantRenewAt } from "~/browser/workspacePreviewTab";
 import { useEnvironmentHttpBaseUrl, usePrimaryEnvironmentId } from "~/state/environments";
 import { hostEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { previewEnvironment } from "~/state/preview";
@@ -259,24 +260,13 @@ interface HtmlPreviewFrame {
   readonly renewAt: number;
 }
 
-const HTML_PREVIEW_RENEW_BEFORE_EXPIRY_MS = 2 * 60_000;
-// Grants last an hour. A client clock far from the server's would otherwise renew at once, forever.
-const HTML_PREVIEW_MIN_GRANT_HOLD_MS = 3 * 60_000;
-const HTML_PREVIEW_MAX_GRANT_HOLD_MS = 60 * 60_000;
-
 const htmlPreviewFrame = (
   minted: { readonly revision: string | null; readonly url: string; readonly expiresAt: number },
   now: number,
 ): HtmlPreviewFrame => ({
   revision: minted.revision,
   url: minted.url,
-  renewAt: Math.min(
-    Math.max(
-      minted.expiresAt - HTML_PREVIEW_RENEW_BEFORE_EXPIRY_MS,
-      now + HTML_PREVIEW_MIN_GRANT_HOLD_MS,
-    ),
-    now + HTML_PREVIEW_MAX_GRANT_HOLD_MS,
-  ),
+  renewAt: assetGrantRenewAt(minted.expiresAt, now),
 });
 
 function withRefreshRevision(

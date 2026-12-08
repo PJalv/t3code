@@ -73,6 +73,8 @@ import { randomUUID } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { PreviewAnnotationSpeech } from "./PreviewAnnotationSpeech";
 import { previewBridge } from "./previewBridge";
+import { useWorkspacePreviewTabSync } from "~/browser/useWorkspacePreviewTabSync";
+import { workspacePathOfPickedPage } from "~/browser/workspacePreviewTab";
 import { subscribePreviewAction } from "./previewActionBus";
 import { closePreviewSession } from "./closePreviewSession";
 import { openPreviewSession } from "./openPreviewSession";
@@ -127,6 +129,7 @@ interface Props {
   tabId?: string | null;
   configuredUrls?: ReadonlyArray<string> | undefined;
   visible: boolean;
+  workspaceMutationId?: string | null;
   onSendAnnotation?: (
     annotation: PreviewAnnotationPayload,
     image: ComposerImageAttachment | null,
@@ -192,6 +195,7 @@ export function PreviewView({
   tabId: requestedTabId,
   configuredUrls,
   visible,
+  workspaceMutationId = null,
   onSendAnnotation,
 }: Props) {
   const gt = useGT();
@@ -282,6 +286,24 @@ export function PreviewView({
   const panelRect = useBrowserSurfaceStore((state) =>
     runtimeTabId ? (state.byTabId[runtimeTabId]?.rect ?? null) : null,
   );
+  useWorkspacePreviewTabSync({
+    threadRef,
+    tabId,
+    workspacePath: snapshot?.workspacePath,
+    currentUrl: url,
+    workspaceMutationId,
+    // An agent driving the tab keeps its page until it lets go.
+    navigate:
+      controller === "agent"
+        ? null
+        : isServerTab
+          ? serverInputDisabled
+            ? null
+            : (next) => serverSurfaceRef.current?.navigate(next)
+          : runtimeTabId && previewBridge
+            ? (next) => void previewBridge?.navigate(runtimeTabId, next).catch(() => undefined)
+            : null,
+  });
 
   /** Resolves to the profile of the tab that loaded the URL, or null when nothing opened. */
   const navigateToResolvedUrl = async (resolvedUrl: string) => {
@@ -813,7 +835,12 @@ export function PreviewView({
         setAnnotationVoice(null);
         submitted = true;
       }
-      const { annotation: picked, submission, screenshotFailed = false } = result;
+      const { annotation: pickedOnPage, submission, screenshotFailed = false } = result;
+      const workspacePath =
+        snapshot?.workspacePath === undefined
+          ? null
+          : workspacePathOfPickedPage(pickedOnPage.pageUrl, snapshot.workspacePath);
+      const picked = workspacePath === null ? pickedOnPage : { ...pickedOnPage, workspacePath };
       // Send annotations even if the optional crop fails or stalls; drop failed screenshots so prompts cannot
       // claim an attachment.
       const capture = capturePreviewAnnotationScreenshot(picked);

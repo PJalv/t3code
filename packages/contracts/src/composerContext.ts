@@ -163,6 +163,8 @@ export const PreviewAnnotationContextRecord = Schema.Struct({
   annotationId: ShortString,
   pageUrl: PageUrl,
   pageTitle: PageTitle,
+  /** The workspace file the page was served from, when the tab opened one. */
+  workspacePath: Schema.optionalKey(PageUrl),
   comment: BoundedString(COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS),
   targetSummary: ShortString,
   styleChanges: Schema.Array(ShortString).check(Schema.isMaxLength(200)),

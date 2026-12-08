@@ -139,6 +139,7 @@ describe("provider projection", () => {
       annotationId: "ann_1",
       pageUrl: "http://localhost:3000/checkout",
       pageTitle: "Checkout",
+      workspacePath: "site/checkout.html",
       comment: "Bigger",
       targetSummary: "1 selected element",
       styleChanges: ["font-size: 12px → 20px"],
@@ -159,6 +160,7 @@ describe("provider projection", () => {
       text: "[Checkout](t3-context://v1/preview-annotation/ctx_p)",
       records: [annotation],
     });
+    expect(projected).toContain("url: http://localhost:3000/checkout\nfile: site/checkout.html");
     expect(projected).toContain("element 1:\n  url: http://localhost:3000/checkout");
     expect(projected).toContain("  selector: #pay");
     expect(projected).toContain("  source: Pay.tsx:3");

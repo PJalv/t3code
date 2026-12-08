@@ -932,6 +932,8 @@ export interface PreviewAnnotationPayload {
   id: string;
   pageUrl: string;
   pageTitle: string | null;
+  /** Workspace-relative path of the page, when its tab opened a workspace file. */
+  workspacePath?: string;
   comment: string;
   elements: ReadonlyArray<PreviewAnnotationElementTarget>;
   regions: ReadonlyArray<PreviewAnnotationRegionTarget>;
@@ -946,6 +948,7 @@ export const PreviewAnnotationPayloadSchema: Schema.Codec<PreviewAnnotationPaylo
     id: Schema.String,
     pageUrl: Schema.String,
     pageTitle: Schema.NullOr(Schema.String),
+    workspacePath: Schema.optionalKey(Schema.String),
     comment: Schema.String,
     elements: Schema.Array(PreviewAnnotationElementTargetSchema),
     regions: Schema.Array(PreviewAnnotationRegionTargetSchema),

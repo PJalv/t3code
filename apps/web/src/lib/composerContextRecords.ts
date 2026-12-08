@@ -490,6 +490,7 @@ export function previewAnnotationContextRecord(
     annotationId: annotation.id,
     pageUrl: clampPageUrl(annotation.pageUrl),
     pageTitle: clampPageTitle(annotation.pageTitle),
+    ...(annotation.workspacePath ? { workspacePath: clampPageUrl(annotation.workspacePath) } : {}),
     comment: clampContextText(
       annotation.comment.trim(),
       COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
@@ -737,6 +738,7 @@ export function previewAnnotationFromRecord(
       producerIdFromComposerContextId("preview-annotation", record.contextId),
     pageUrl: record.pageUrl,
     pageTitle: record.pageTitle,
+    ...(record.workspacePath !== undefined ? { workspacePath: record.workspacePath } : {}),
     comment: record.comment,
     elements: (record.elements ?? []).map((element, index) => ({
       id: record.elementIds?.[index] ?? `${record.contextId}-element-${index + 1}`,

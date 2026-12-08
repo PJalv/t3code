@@ -19,6 +19,8 @@ export const truncatePreviewTitle = (title: string) => {
 };
 
 const Title = Schema.String.check(Schema.isMaxLength(PREVIEW_TITLE_MAX_LENGTH));
+/** A workspace-relative path, `/`-separated. */
+const WorkspacePath = TrimmedNonEmptyString.check(Schema.isMaxLength(PREVIEW_URL_MAX_LENGTH));
 
 export const HtmlPreviewColor = Schema.String.check(
   Schema.isMaxLength(96),
@@ -188,6 +190,8 @@ export const PreviewSessionSnapshot = Schema.Struct({
   automationOwner: Schema.optional(Schema.String),
   reveal: Schema.optional(Schema.Boolean),
   revealRequest: Schema.optional(Schema.Struct({ id: Schema.String, force: Schema.Boolean })),
+  /** The workspace HTML file the tab opened; clients renew its asset URL and reload it on edits. */
+  workspacePath: Schema.optional(WorkspacePath),
   updatedAt: Schema.String,
 });
 export type PreviewSessionSnapshot = typeof PreviewSessionSnapshot.Type;
@@ -201,6 +205,7 @@ export const PreviewOpenInput = Schema.Struct({
   colorScheme: Schema.optional(PreviewAppearancePreference),
   zoomFactor: Schema.optional(PreviewZoomFactor),
   reveal: Schema.optional(Schema.Boolean),
+  workspacePath: Schema.optional(WorkspacePath),
 });
 export type PreviewOpenInput = typeof PreviewOpenInput.Type;
 

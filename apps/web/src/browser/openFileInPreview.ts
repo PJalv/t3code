@@ -31,6 +31,11 @@ import {
 } from "~/rightPanelStore";
 
 import { resolveBrowserDefaults } from "./browserDefaults";
+import {
+  recordWorkspaceTabGrant,
+  type WorkspaceTabGrant,
+  workspaceTabGrant,
+} from "./workspacePreviewTab";
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 
@@ -63,6 +68,8 @@ export async function openUrlInPreview<E>(input: {
   readonly openPreview: OpenPreviewMutation<E>;
   readonly profileId?: PreviewOpenInput["profileId"];
   readonly background?: boolean;
+  /** The workspace HTML file `url` serves, and the grant it was minted under. */
+  readonly workspaceFile?: { readonly path: string; readonly grant: WorkspaceTabGrant };
 }): Promise<AtomCommandResult<void, E | BrowserSettingsReadError>> {
   // Read before any await: a side chat pane that unmounts meanwhile drops its host mapping.
   const threadRef = rightPanelHostRef(input.threadRef);
@@ -86,6 +93,7 @@ export async function openUrlInPreview<E>(input: {
       url: input.url,
       viewport: defaults.viewport,
       profileId: input.profileId ?? defaults.profileId,
+      ...(input.workspaceFile === undefined ? {} : { workspacePath: input.workspaceFile.path }),
       ...(runtime === undefined
         ? {}
         : { runtime, zoomFactor: defaults.zoomFactor, colorScheme: defaults.appearance }),
@@ -93,6 +101,9 @@ export async function openUrlInPreview<E>(input: {
   });
   return mapAtomCommandResult(result, (snapshot) => {
     rememberPreviewUrl(threadRef, input.url);
+    if (input.workspaceFile !== undefined) {
+      recordWorkspaceTabGrant(threadRef, snapshot.tabId, input.workspaceFile.grant);
+    }
     if (input.background) {
       updatePreviewServerSnapshot(threadRef, snapshot);
       // Restore focus unless the user picked a tab while opening this one.
@@ -136,8 +147,8 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
     );
   }
   const hostRef = rightPanelHostRef(input.threadRef);
-  const insideWorkspace =
-    mediaFileReference(input.filePath, input.workspaceRoot).relativePath !== undefined;
+  const workspacePath = mediaFileReference(input.filePath, input.workspaceRoot).relativePath;
+  const insideWorkspace = workspacePath !== undefined;
   const assetResult = await input.createAssetUrl({
     environmentId: input.threadRef.environmentId,
     input: {
@@ -157,9 +168,24 @@ export async function openFileInPreview<AssetError, PreviewError>(input: {
       Cause.die(new Error("The environment returned an invalid asset URL.")),
     );
   }
+  // Only pages report a revision covering what they load, so only they reload on edits.
+  const grant =
+    workspacePath !== undefined && /\.html?$/i.test(workspacePath)
+      ? workspaceTabGrant(
+          {
+            url: assetUrl,
+            revision: assetResult.value.fileRevision ?? null,
+            expiresAt: assetResult.value.expiresAt,
+          },
+          Date.now(),
+        )
+      : null;
   return openUrlInPreview({
     threadRef: hostRef,
     url: assetUrl,
     openPreview: input.openPreview,
+    ...(grant === null || workspacePath === undefined
+      ? {}
+      : { workspaceFile: { path: workspacePath, grant } }),
   });
 }

@@ -103,6 +103,7 @@ export function RightPanelSurfaceContent(props: {
             tabId={surface.resourceId}
             configuredUrls={getConfiguredPreviewUrls(props.previewScripts)}
             visible={visible}
+            workspaceMutationId={props.workspaceMutationId}
             onSendAnnotation={props.onSendAnnotation}
           />
         </Suspense>

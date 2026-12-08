@@ -387,6 +387,7 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
         `page: ${record.pageTitle?.trim() || record.pageUrl}`,
         `url: ${record.pageUrl}`,
       ];
+      if (record.workspacePath) lines.push(`file: ${record.workspacePath}`);
       if (record.comment.trim()) lines.push(`comment: ${record.comment.trim()}`);
       if (record.targetSummary) lines.push(`targets: ${record.targetSummary}`);
       if (record.styleChanges.length > 0) {
