@@ -81,6 +81,7 @@ const decodeThreadReadResult = Schema.decodeUnknownEffect(OrchestratorMcpThreadR
 const layerThreadToolkit = McpHttpServer.layerThreadToolkit.pipe(
   Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
   Layer.provide(Layer.mock(GuestShareService.GuestShareService)({})),
+  Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
   Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
   Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
   Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
@@ -596,12 +597,20 @@ it.effect(
           maxGuests: 3,
           guests: ["Ada"],
           pendingMessages: 0,
+          pages: [],
         },
       });
 
+      const added = yield* call({ action: "addPage", path: "./site/index.html" }, "full-access");
+      expect(added.structuredContent).toEqual({ sequence: 9 });
+      const notPage = yield* call({ action: "addPage", path: "site/style.css" }, "full-access");
+      expect(declaredFailure(notPage)).toMatchObject({ code: "invalid_request" });
+      const narrowerPage = yield* call({ action: "addPage", path: "site/a.html" }, "auto");
+      expect(declaredFailure(narrowerPage)).toMatchObject({ code: "capability_denied" });
+
       const stopped = yield* call({ action: "stop" }, "full-access");
       expect(stopped.structuredContent).toEqual({ sequence: 9 });
-      expect(dispatched).toEqual(["thread.guest-share.close"]);
+      expect(dispatched).toEqual(["thread.guest-share.page.add", "thread.guest-share.close"]);
     }).pipe(
       Effect.provide(
         McpHttpServer.layerThreadToolkit.pipe(
@@ -615,6 +624,9 @@ it.effect(
                   : Effect.fail(new GuestShareCreateError({ reason: "disabled" }));
               },
             }),
+          ),
+          Layer.provide(
+            Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
           ),
           Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
           Layer.provide(

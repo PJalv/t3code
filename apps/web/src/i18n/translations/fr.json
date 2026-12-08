@@ -5898,6 +5898,8 @@
   "d1e1c056f4b8020d": "Créer un lien invité",
   "4a7e76c5737d6e11": "Arrêter un lien invité",
   "8d8f64e949be32f0": "Vérifier un lien invité",
+  "bc2ec0c3f2666612": "Partager une page avec les invités",
+  "91d1189347b02c6b": "Masquer une page aux invités",
   "aabc7679b1936396": "Mettre à jour les métadonnées d’un fil T3",
   "bfe15d7f26aa7012": "Lister les branches de l’espace de travail",
   "509b376752a0aaac": "Lister les onglets d’aperçu",
@@ -9940,6 +9942,17 @@
   "af8e1d92718e0823": "The link expires in 24 hours.",
   "22b64f4a5b05269d": "Création...",
   "ec5e89ce54bc1048": "Créer un lien",
+  "e82459004a28f1e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " page"],
+        "other": [["count"], " pages"]
+      }
+    ]
+  ],
+  "99b601651ca0ac49": ["Ne plus montrer ", ["path"], " aux invités"],
   "c3b6ea52a65ae25f": [["names"], " are guests"],
   "e2b5f170e6809236": [["guestName"], " est invité"],
   "012e3236dca5e881": "Lien invité actif",
@@ -9966,6 +9979,7 @@
   "7a23f3b094bef175": "People who can join",
   "abd89e9eefedf11b": "Terminé",
   "18d166056c1ab6ff": "Arrêter le partage",
+  "b949813225498ba7": "Pages que les invités peuvent ouvrir",
   "7a2d510eac9e4587": "Lien invité expiré",
   "a43197fc01c3931b": "Le fil n’a pas pu être déplacé.",
   "f8aff030f772cdeb": "Machine sur laquelle continuer",
@@ -12602,6 +12616,24 @@
   "924d45f1b5ad9588": [["error"], " Enregistrez-la pour l’ouvrir dans une autre app."],
   "e26efca047ed0020": "Aperçu de la police",
   "570fc00b92df0235": "Portez ce vieux whisky au juge blond qui fume.",
+  "e402c473457c1404": "Ne plus montrer cette page aux invités",
+  "badcdf9c092d225c": "Montrer cette page aux invités",
+  "ff4ae77120feead2": "Montrer cette page aux invités ?",
+  "c74371c43755e74c": [
+    "Toutes les personnes disposant du lien invité peuvent ouvrir",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "ainsi que les styles, scripts et images qu’elle charge, jusqu’à la fin du lien. Elles voient vos modifications dès que vous les enregistrez."
+  ],
+  "5e5878ae8d823686": "Montrer la page",
   "cc8b5716a766fe74": "Le fichier est encore en cours de chargement. Réessaie dans un instant.",
   "c4a5b06fc0f4f2b0": "La visionneuse de texte s’est arrêtée.",
   "1b8673101ad26dfd": "Impossible de charger la visionneuse de texte. Fermez le fichier et réessayez.",
@@ -12659,16 +12691,6 @@
       {
         "one": [["count"], " diapositive"],
         "other": [["count"], " diapositives"]
-      }
-    ]
-  ],
-  "e82459004a28f1e9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " page"],
-        "other": [["count"], " pages"]
       }
     ]
   ],
@@ -12868,15 +12890,26 @@
   "df5572b5037fcc00": "Ce lien a expiré",
   "b9c414af6d2a3ed0": "Le propriétaire a arrêté de partager ce fil.",
   "f6edcb17e2af24fe": "Votre nom",
+  "93a52d6802cd4bf1": "Ouvrir la page",
+  "fe96e791bf1a377b": ["Pages (", ["count"], ")"],
   "f5506b73a24c8877": "Vous",
   "9133aab202ae40be": ["Modèle : ", ["model"]],
+  "87e600a6d04ec1a5": "Raccourcissez le message ou retirez un élément sélectionné.",
   "d850daf1b6b2ef12": "Fichiers joints",
+  "67ab047e75c8821f": "Éléments sélectionnés",
+  "e92cb69522d6b911": "Retirer l’élément sélectionné",
   "ef4769c41092fcfd": "Message",
   "9d6809340878123a": "Fichiers à joindre",
   "da213f610a6cea88": "Envoyer",
   "cca4308fd3271348": "Rejoindre un fil partagé",
   "5ff008032f77bf33": "Rejoindre",
   "92b6b5fc30a7669c": "The owner sees your name. On most links, the owner approves each message before the agent gets it.",
+  "e24d5438455db006": "Page partagée",
+  "8cfbda214ec1bd78": "Cliquez sur un élément",
+  "80dae8e75410cbdb": "Sélectionner un élément",
+  "950eea5fcee22343": "Recharger la page",
+  "dc5860bd629306f7": "Ouvrir la page dans un nouvel onglet",
+  "4819d580326faf35": "Fermer la page",
   "adbd941b0bcc0657": ["Encore ", ["hours"], " h"],
   "ef237bd6b17dbad7": ["Encore ", ["minutes"], " min"],
   "9c9580fffa6eb6c2": ["Joignez jusqu’à ", ["count"], " fichiers à un message."],

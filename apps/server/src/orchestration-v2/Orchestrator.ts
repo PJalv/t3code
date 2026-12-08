@@ -710,6 +710,8 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.guest-share.open":
     case "thread.guest-share.redeem":
     case "thread.guest-share.close":
+    case "thread.guest-share.page.add":
+    case "thread.guest-share.page.remove":
     case "thread.guest-message.submit":
     case "thread.guest-message.dismiss":
     case "thread.settle":
@@ -17372,6 +17374,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.guest-share.open":
       case "thread.guest-share.redeem":
       case "thread.guest-share.close":
+      case "thread.guest-share.page.add":
+      case "thread.guest-share.page.remove":
       case "thread.guest-message.submit":
       case "thread.guest-message.dismiss":
         yield* dispatchGuestShare(command, events, effects);
@@ -17810,6 +17814,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           command.type === "subagent.stop" ||
           // Closing a share again, or after it ended, is not an error.
           command.type === "thread.guest-share.close" ||
+          // Adding a page twice, or removing one that is gone, leaves the share as it is.
+          command.type === "thread.guest-share.page.add" ||
+          command.type === "thread.guest-share.page.remove" ||
           (command.type === "thread.delete" && command.onlyIfUnused === true),
         (_planned) =>
           new OrchestratorDispatchError({

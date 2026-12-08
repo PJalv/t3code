@@ -5875,6 +5875,8 @@
   "d1e1c056f4b8020d": "Criar um link de convidado",
   "4a7e76c5737d6e11": "Encerrar um link de convidado",
   "8d8f64e949be32f0": "Verificar um link de convidado",
+  "bc2ec0c3f2666612": "Compartilhar uma página com convidados",
+  "91d1189347b02c6b": "Ocultar uma página dos convidados",
   "aabc7679b1936396": "Atualizar os metadados da thread do T3",
   "bfe15d7f26aa7012": "Listar os branches do workspace",
   "509b376752a0aaac": "Listar as abas de pré-visualização",
@@ -9910,6 +9912,17 @@
   "af8e1d92718e0823": "The link expires in 24 hours.",
   "22b64f4a5b05269d": "Criando...",
   "ec5e89ce54bc1048": "Criar link",
+  "e82459004a28f1e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " página"],
+        "other": [["count"], " páginas"]
+      }
+    ]
+  ],
+  "99b601651ca0ac49": ["Parar de mostrar ", ["path"], " aos convidados"],
   "c3b6ea52a65ae25f": [["names"], " are guests"],
   "e2b5f170e6809236": [["guestName"], " é convidado"],
   "012e3236dca5e881": "Link de convidado ativo",
@@ -9936,6 +9949,7 @@
   "7a23f3b094bef175": "People who can join",
   "abd89e9eefedf11b": "Concluído",
   "18d166056c1ab6ff": "Parar de compartilhar",
+  "b949813225498ba7": "Páginas que os convidados podem abrir",
   "7a2d510eac9e4587": "Link de convidado expirado",
   "a43197fc01c3931b": "Não foi possível mover a conversa.",
   "f8aff030f772cdeb": "Máquina na qual continuar",
@@ -12564,6 +12578,24 @@
   "924d45f1b5ad9588": [["error"], " Salve-a para abrir em outro app."],
   "e26efca047ed0020": "Pré-visualização da fonte",
   "570fc00b92df0235": "Um pequeno jabuti xereta viu dez cegonhas felizes.",
+  "e402c473457c1404": "Parar de mostrar esta página aos convidados",
+  "badcdf9c092d225c": "Mostrar esta página aos convidados",
+  "ff4ae77120feead2": "Mostrar esta página aos convidados?",
+  "c74371c43755e74c": [
+    "Todos com o link de convidado podem abrir",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "e os estilos, scripts e imagens que ela carrega, até o link terminar. Eles veem suas edições assim que você as salva."
+  ],
+  "5e5878ae8d823686": "Mostrar página",
   "cc8b5716a766fe74": "O arquivo ainda está carregando. Tente novamente em instantes.",
   "c4a5b06fc0f4f2b0": "O visualizador de texto parou.",
   "1b8673101ad26dfd": "Não foi possível carregar o visualizador de texto. Feche o arquivo e tente novamente.",
@@ -12621,16 +12653,6 @@
       {
         "one": [["count"], " slide"],
         "other": [["count"], " slides"]
-      }
-    ]
-  ],
-  "e82459004a28f1e9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " página"],
-        "other": [["count"], " páginas"]
       }
     ]
   ],
@@ -12830,15 +12852,26 @@
   "df5572b5037fcc00": "Este link expirou",
   "b9c414af6d2a3ed0": "O proprietário parou de compartilhar esta thread.",
   "f6edcb17e2af24fe": "Seu nome",
+  "93a52d6802cd4bf1": "Abrir página",
+  "fe96e791bf1a377b": ["Páginas (", ["count"], ")"],
   "f5506b73a24c8877": "Você",
   "9133aab202ae40be": ["Modelo: ", ["model"]],
+  "87e600a6d04ec1a5": "Encurte a mensagem ou remova um elemento selecionado.",
   "d850daf1b6b2ef12": "Arquivos anexados",
+  "67ab047e75c8821f": "Elementos selecionados",
+  "e92cb69522d6b911": "Remover elemento selecionado",
   "ef4769c41092fcfd": "Mensagem",
   "9d6809340878123a": "Arquivos para anexar",
   "da213f610a6cea88": "Enviar",
   "cca4308fd3271348": "Entrar em uma thread compartilhada",
   "5ff008032f77bf33": "Entrar",
   "92b6b5fc30a7669c": "The owner sees your name. On most links, the owner approves each message before the agent gets it.",
+  "e24d5438455db006": "Página compartilhada",
+  "8cfbda214ec1bd78": "Clique em um elemento",
+  "80dae8e75410cbdb": "Selecionar elemento",
+  "950eea5fcee22343": "Recarregar página",
+  "dc5860bd629306f7": "Abrir página em uma nova aba",
+  "4819d580326faf35": "Fechar página",
   "adbd941b0bcc0657": ["Faltam ", ["hours"], "h"],
   "ef237bd6b17dbad7": ["Faltam ", ["minutes"], "min"],
   "9c9580fffa6eb6c2": ["Anexe até ", ["count"], " arquivos a uma mensagem."],

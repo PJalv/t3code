@@ -30,6 +30,10 @@ export const GuestShareView = Schema.Struct({
   trust: Schema.optional(GuestShareTrust),
   /** The name this browser joined with, so its own messages read as "You". */
   viewerName: Schema.optional(TrimmedNonEmptyString),
+  /** Workspace paths of the pages this browser can open. Absent from older servers. */
+  pages: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+  /** Where those pages load from: append a path. Present when `pages` is not empty. */
+  pagesUrl: Schema.optional(TrimmedNonEmptyString),
 });
 export type GuestShareView = typeof GuestShareView.Type;
 

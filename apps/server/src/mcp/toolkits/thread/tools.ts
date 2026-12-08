@@ -28,6 +28,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import * as ProjectService from "../../../project/ProjectService.ts";
 import * as GuestShareService from "../../../guest/GuestShareService.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
@@ -233,15 +234,16 @@ const guestLink = Schema.Struct({
 const ThreadShareTool = Tool.make("t3_thread_share", {
   ...commandTool,
   description:
-    "Share a thread through a browser guest link; no account needed. Omit `threadId` for this thread. create: a new 24-hour link that ends any earlier one; only create returns the URL. `trust`: approve (default; the user sends or dismisses guest messages) or full (guests drive the agent). `maxGuests`: 1-10, default 1. stop: end the link. status: the current link.",
+    "Share a thread through a browser guest link; no account needed. Omit `threadId` for this thread. create: a new 24-hour link that ends any earlier one; only create returns the URL. `trust`: approve (default; the user sends or dismisses guest messages) or full (guests drive the agent). `maxGuests`: 1-10, default 1. stop: end the link. status: the current link. addPage/removePage: let guests open the workspace .html file at `path`, with the files it loads, or stop.",
   parameters: Schema.Struct({
-    action: Schema.Literals(["create", "stop", "status"]),
+    action: Schema.Literals(["create", "stop", "status", "addPage", "removePage"]),
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
     trust: Schema.optional(GuestShareTrust),
     maxGuests: Schema.optional(
       PositiveInt.check(Schema.isLessThanOrEqualTo(GUEST_SHARE_MAX_GUESTS)),
     ),
+    path: Schema.optional(Schema.String),
   }),
   success: Schema.Union([
     Schema.Struct({ url: Schema.String, ...guestLink.fields }),
@@ -251,12 +253,17 @@ const ThreadShareTool = Tool.make("t3_thread_share", {
           ...guestLink.fields,
           guests: Schema.Array(Schema.String),
           pendingMessages: NonNegativeInt,
+          pages: Schema.Array(Schema.String),
         }),
       ),
     }),
     OrchestrationV2DispatchCommandResult,
   ]),
-  dependencies: [...commandTool.dependencies, GuestShareService.GuestShareService],
+  dependencies: [
+    ...commandTool.dependencies,
+    GuestShareService.GuestShareService,
+    ProjectService.ProjectService,
+  ],
 })
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true);

@@ -48,6 +48,10 @@ model.
   RPC, WebSocket, or MCP route can accept one. Closing, replacing, or archiving the share revokes
   every token. Guest routes also require T3 Connect to still serve the link's hostname (never rely
   on the request `Host` header alone).
+  Shared workspace pages load through a separate pages token in the URL path, because sandboxed
+  pages send no guest cookie. It opens only the share's listed pages and the files those pages
+  name, found by reading them ([guestPageFiles](../../apps/server/src/guest/guestPageFiles.ts)),
+  never a whole folder.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or

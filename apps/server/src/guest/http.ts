@@ -4,6 +4,7 @@ import {
   GUEST_HISTORY_ROUTE,
   GUEST_ITEM_ROUTE,
   GUEST_MEDIA_ROUTE,
+  GUEST_PAGES_ROUTE_PREFIX,
   GUEST_RENDER_ROUTE,
   GUEST_RESPOND_ROUTE,
   GUEST_ROUTE_PREFIX,
@@ -27,18 +28,24 @@ import * as ByteSize from "effect/ByteSize";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { HttpRouter, HttpServerRequest, HttpServerResponse, Multipart } from "effect/http";
 import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 
-import { htmlRenderFileName } from "@t3tools/shared/htmlRender";
+import { GUEST_PAGE_PICK_SCRIPT } from "@t3tools/shared/guestPagePick";
+import { FILE_PREVIEW_SCROLL_SCRIPT, htmlRenderFileName } from "@t3tools/shared/htmlRender";
 
 import { eventStreamResponse } from "../eventStreamResponse.ts";
-import { assetFileResponse, downloadContentDisposition } from "../http.ts";
+import { readMcpAppHtml } from "../assets/AssetAccess.ts";
+import { assetFileResponse, assetResponseHeaders, downloadContentDisposition } from "../http.ts";
+import { requestUrl } from "../requestUrl.ts";
+import { guestPageFile, guestPageRequestPath } from "./guestPageFiles.ts";
 import type { GuestUpload } from "./guestAttachments.ts";
 import { GuestShareAccessError, GuestShareService } from "./GuestShareService.ts";
 
 const NO_STORE = { "cache-control": "no-store" };
+const PAGE_HEADERS = { "referrer-policy": "no-referrer" };
 // A file never runs as a page on this origin, whatever its bytes.
 const FILE_HEADERS = {
   ...NO_STORE,
@@ -403,6 +410,64 @@ const mediaRoute = HttpRouter.add(
   }),
 );
 
+const PAGE_SCRIPTS = new TextEncoder().encode(FILE_PREVIEW_SCROLL_SCRIPT + GUEST_PAGE_PICK_SCRIPT);
+const notFound = HttpServerResponse.text("Not Found", { status: 404, headers: NO_STORE });
+
+// A shared page and the files it loads. Pages get the asset route's sandbox CSP, so their scripts
+// cannot use the guest cookie, and no referrer, so the token does not leave with a request.
+const pagesRoute = HttpRouter.add(
+  "GET",
+  `${GUEST_PAGES_ROUTE_PREFIX}/*`,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const url = requestUrl(request);
+    if (Option.isNone(url)) return yield* badRequest;
+    const suffix = url.value.pathname.slice(`${GUEST_PAGES_ROUTE_PREFIX}/`.length);
+    const separator = suffix.indexOf("/");
+    const requested = separator <= 0 ? null : guestPageRequestPath(suffix.slice(separator + 1));
+    if (requested === null) return notFound;
+    const guestShares = yield* GuestShareService;
+    const method = request.method === "HEAD" ? "HEAD" : "GET";
+    return yield* guestShares.pages(suffix.slice(0, separator)).pipe(
+      Effect.flatMap((shared) => guestPageFile({ ...shared, requested })),
+      Effect.flatMap((file) => {
+        if (file === null) return Effect.succeed(notFound);
+        const headers = assetResponseHeaders(file);
+        if (headers["Content-Type"] !== "text/html; charset=utf-8") {
+          return assetFileResponse(
+            { path: file, renderIntent: "file-preview" },
+            method === "GET" ? request.headers.range : undefined,
+            request.headers["if-range"],
+            method,
+            false,
+            { ifNoneMatch: request.headers["if-none-match"] },
+          ).pipe(Effect.map((response) => HttpServerResponse.setHeaders(response, PAGE_HEADERS)));
+        }
+        return readMcpAppHtml(file).pipe(
+          Effect.map((bytes) => {
+            if (bytes === null) {
+              return HttpServerResponse.text("This page is too large to share.", {
+                status: 413,
+                headers: NO_STORE,
+              });
+            }
+            const body = new Uint8Array(bytes.byteLength + PAGE_SCRIPTS.byteLength);
+            body.set(bytes);
+            body.set(PAGE_SCRIPTS, bytes.byteLength);
+            return HttpServerResponse.uint8Array(method === "HEAD" ? new Uint8Array() : body, {
+              headers: { ...headers, ...NO_STORE, ...PAGE_HEADERS },
+            });
+          }),
+        );
+      }),
+      Effect.catchTags({ GuestShareAccessError: errorResponse }),
+      Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 500, headers: NO_STORE })),
+    );
+  }),
+  // The path carries the token.
+  { redactedParams: ["*"] },
+);
+
 export const layer = Layer.mergeAll(
   redeemRoute,
   sessionRoute,
@@ -416,4 +481,5 @@ export const layer = Layer.mergeAll(
   commandOutputRoute,
   attachmentRoute,
   mediaRoute,
+  pagesRoute,
 );

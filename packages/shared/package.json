@@ -200,6 +200,10 @@
       "types": "./src/htmlRender.ts",
       "import": "./src/htmlRender.ts"
     },
+    "./guestPagePick": {
+      "types": "./src/guestPagePick.ts",
+      "import": "./src/guestPagePick.ts"
+    },
     "./favicon": {
       "types": "./src/favicon.ts",
       "import": "./src/favicon.ts"

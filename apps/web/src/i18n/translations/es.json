@@ -5869,6 +5869,8 @@
   "d1e1c056f4b8020d": "Crear un enlace de invitado",
   "4a7e76c5737d6e11": "Detener un enlace de invitado",
   "8d8f64e949be32f0": "Consultar un enlace de invitado",
+  "bc2ec0c3f2666612": "Compartir una página con invitados",
+  "91d1189347b02c6b": "Ocultar una página a los invitados",
   "aabc7679b1936396": "Actualizar los metadatos del hilo de T3",
   "bfe15d7f26aa7012": "Listar ramas del espacio de trabajo",
   "509b376752a0aaac": "Listar pestañas de vista previa",
@@ -9870,6 +9872,17 @@
   "af8e1d92718e0823": "The link expires in 24 hours.",
   "22b64f4a5b05269d": "Creando...",
   "ec5e89ce54bc1048": "Crear enlace",
+  "e82459004a28f1e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " página"],
+        "other": [["count"], " páginas"]
+      }
+    ]
+  ],
+  "99b601651ca0ac49": ["Dejar de mostrar ", ["path"], " a los invitados"],
   "c3b6ea52a65ae25f": [["names"], " are guests"],
   "e2b5f170e6809236": [["guestName"], " es un invitado"],
   "012e3236dca5e881": "Enlace de invitado activo",
@@ -9896,6 +9909,7 @@
   "7a23f3b094bef175": "People who can join",
   "abd89e9eefedf11b": "Listo",
   "18d166056c1ab6ff": "Dejar de compartir",
+  "b949813225498ba7": "Páginas que pueden abrir los invitados",
   "7a2d510eac9e4587": "El enlace de invitado caducó",
   "a43197fc01c3931b": "No se pudo mover el hilo.",
   "f8aff030f772cdeb": "Máquina en la que continuar",
@@ -12522,6 +12536,24 @@
   "924d45f1b5ad9588": [["error"], " Guárdala para abrirla en otra app."],
   "e26efca047ed0020": "Vista previa de la fuente",
   "570fc00b92df0235": "El veloz murciélago hindú comía feliz cardillo y kiwi.",
+  "e402c473457c1404": "Dejar de mostrar esta página a los invitados",
+  "badcdf9c092d225c": "Mostrar esta página a los invitados",
+  "ff4ae77120feead2": "¿Mostrar esta página a los invitados?",
+  "c74371c43755e74c": [
+    "Todos los que tengan el enlace de invitado pueden abrir",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "y los estilos, scripts e imágenes que carga, hasta que termine el enlace. Ven tus cambios en cuanto los guardas."
+  ],
+  "5e5878ae8d823686": "Mostrar página",
   "cc8b5716a766fe74": "El archivo aún se está cargando. Inténtalo de nuevo en un momento.",
   "c4a5b06fc0f4f2b0": "El visor de texto se detuvo.",
   "1b8673101ad26dfd": "No se pudo cargar el visor de texto. Cierra el archivo y vuelve a intentarlo.",
@@ -12579,16 +12611,6 @@
       {
         "one": [["count"], " diapositiva"],
         "other": [["count"], " diapositivas"]
-      }
-    ]
-  ],
-  "e82459004a28f1e9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " página"],
-        "other": [["count"], " páginas"]
       }
     ]
   ],
@@ -12788,15 +12810,26 @@
   "df5572b5037fcc00": "Este enlace terminó",
   "b9c414af6d2a3ed0": "El propietario dejó de compartir este hilo.",
   "f6edcb17e2af24fe": "Tu nombre",
+  "93a52d6802cd4bf1": "Abrir página",
+  "fe96e791bf1a377b": ["Páginas (", ["count"], ")"],
   "f5506b73a24c8877": "Tú",
   "9133aab202ae40be": ["Modelo: ", ["model"]],
+  "87e600a6d04ec1a5": "Acorta el mensaje o quita un elemento seleccionado.",
   "d850daf1b6b2ef12": "Archivos adjuntos",
+  "67ab047e75c8821f": "Elementos seleccionados",
+  "e92cb69522d6b911": "Quitar elemento seleccionado",
   "ef4769c41092fcfd": "Mensaje",
   "9d6809340878123a": "Archivos que adjuntar",
   "da213f610a6cea88": "Enviar",
   "cca4308fd3271348": "Unirse a un hilo compartido",
   "5ff008032f77bf33": "Unirse",
   "92b6b5fc30a7669c": "The owner sees your name. On most links, the owner approves each message before the agent gets it.",
+  "e24d5438455db006": "Página compartida",
+  "8cfbda214ec1bd78": "Haz clic en un elemento",
+  "80dae8e75410cbdb": "Seleccionar elemento",
+  "950eea5fcee22343": "Recargar página",
+  "dc5860bd629306f7": "Abrir página en una pestaña nueva",
+  "4819d580326faf35": "Cerrar página",
   "adbd941b0bcc0657": ["Quedan ", ["hours"], " h"],
   "ef237bd6b17dbad7": ["Quedan ", ["minutes"], " min"],
   "9c9580fffa6eb6c2": ["Adjunta hasta ", ["count"], " archivos a un mensaje."],

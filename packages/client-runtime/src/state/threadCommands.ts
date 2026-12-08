@@ -34,6 +34,7 @@ import {
   archiveThread,
   closeGuestShare,
   resolveGuestMessage,
+  setGuestSharePage,
   cancelQueuedRun,
   createThread,
   deleteThread,
@@ -284,6 +285,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     closeGuestShare: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:close-guest-share",
       execute: closeGuestShare,
+      scheduler,
+      concurrency,
+    }),
+    setGuestSharePage: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:set-guest-share-page",
+      execute: setGuestSharePage,
       scheduler,
       concurrency,
     }),

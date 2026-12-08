@@ -1,8 +1,9 @@
-import type {
-  GuestShareView,
-  GuestThreadModel,
-  OrchestrationV2AppThread,
-  ServerProvider,
+import {
+  guestSharePages,
+  type GuestShareView,
+  type GuestThreadModel,
+  type OrchestrationV2AppThread,
+  type ServerProvider,
 } from "@t3tools/contracts";
 
 /** The thread's model as the owner's composer labels it, from the configured providers. */
@@ -31,6 +32,7 @@ export function guestShareView(
 ): GuestShareView | null {
   const share = thread.guestShare;
   if (!share || share.guestName === null) return null;
+  const pages = guestSharePages(share).map((page) => page.path);
   return {
     shareId: share.id,
     title: thread.title,
@@ -40,5 +42,6 @@ export function guestShareView(
     model,
     ...(share.trust === undefined ? {} : { trust: share.trust }),
     ...(viewerName === null || viewerName.trim() === "" ? {} : { viewerName: viewerName.trim() }),
+    ...(pages.length === 0 ? {} : { pages }),
   };
 }

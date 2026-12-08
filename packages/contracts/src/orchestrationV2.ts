@@ -3690,6 +3690,19 @@ export const OrchestrationV2Command = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
   }),
+  // Lets the share's guests open a workspace page, and the files it loads. See `guestSharePagePath`.
+  Schema.Struct({
+    type: Schema.Literal("thread.guest-share.page.add"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    path: TrimmedNonEmptyString,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("thread.guest-share.page.remove"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    path: TrimmedNonEmptyString,
+  }),
   Schema.Struct({
     type: Schema.Literal("thread.guest-message.dismiss"),
     commandId: CommandId,

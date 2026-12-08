@@ -5770,6 +5770,8 @@
   "d1e1c056f4b8020d": "Create a guest link",
   "4a7e76c5737d6e11": "Stop a guest link",
   "8d8f64e949be32f0": "Check a guest link",
+  "bc2ec0c3f2666612": "Share a page with guests",
+  "91d1189347b02c6b": "Hide a page from guests",
   "aabc7679b1936396": "Update T3 thread metadata",
   "bfe15d7f26aa7012": "List workspace branches",
   "509b376752a0aaac": "List preview tabs",
@@ -9715,6 +9717,17 @@
   "af8e1d92718e0823": "The link expires in 24 hours.",
   "22b64f4a5b05269d": "Creating...",
   "ec5e89ce54bc1048": "Create link",
+  "e82459004a28f1e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " page"],
+        "other": [["count"], " pages"]
+      }
+    ]
+  ],
+  "99b601651ca0ac49": ["Stop showing ", ["path"], " to guests"],
   "c3b6ea52a65ae25f": [["names"], " are guests"],
   "e2b5f170e6809236": [["guestName"], " is a guest"],
   "012e3236dca5e881": "Guest link active",
@@ -9741,6 +9754,7 @@
   "7a23f3b094bef175": "People who can join",
   "abd89e9eefedf11b": "Done",
   "18d166056c1ab6ff": "Stop sharing",
+  "b949813225498ba7": "Pages guests can open",
   "7a2d510eac9e4587": "Guest link expired",
   "a43197fc01c3931b": "The thread could not be moved.",
   "f8aff030f772cdeb": "Machine to continue on",
@@ -12330,6 +12344,24 @@
   "924d45f1b5ad9588": [["error"], " Save it to open in another app."],
   "e26efca047ed0020": "Font preview",
   "570fc00b92df0235": "The quick brown fox jumps over the lazy dog.",
+  "e402c473457c1404": "Stop showing this page to guests",
+  "badcdf9c092d225c": "Show this page to guests",
+  "ff4ae77120feead2": "Show this page to guests?",
+  "c74371c43755e74c": [
+    "Everyone on the guest link can open",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "and the styles, scripts, and images it loads, until the link ends. They see your edits as you save them."
+  ],
+  "5e5878ae8d823686": "Show page",
   "cc8b5716a766fe74": "The file is still loading. Try again in a moment.",
   "c4a5b06fc0f4f2b0": "The text viewer stopped.",
   "1b8673101ad26dfd": "Could not load the text viewer. Close the file and try again.",
@@ -12387,16 +12419,6 @@
       {
         "one": [["count"], " slide"],
         "other": [["count"], " slides"]
-      }
-    ]
-  ],
-  "e82459004a28f1e9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " page"],
-        "other": [["count"], " pages"]
       }
     ]
   ],
@@ -12596,15 +12618,26 @@
   "df5572b5037fcc00": "This link has ended",
   "b9c414af6d2a3ed0": "The owner stopped sharing this thread.",
   "f6edcb17e2af24fe": "Your name",
+  "93a52d6802cd4bf1": "Open page",
+  "fe96e791bf1a377b": ["Pages (", ["count"], ")"],
   "f5506b73a24c8877": "You",
   "9133aab202ae40be": ["Model: ", ["model"]],
+  "87e600a6d04ec1a5": "Shorten the message or remove a picked element.",
   "d850daf1b6b2ef12": "Attached files",
+  "67ab047e75c8821f": "Picked elements",
+  "e92cb69522d6b911": "Remove picked element",
   "ef4769c41092fcfd": "Message",
   "9d6809340878123a": "Files to attach",
   "da213f610a6cea88": "Send",
   "cca4308fd3271348": "Join a shared thread",
   "5ff008032f77bf33": "Join",
   "92b6b5fc30a7669c": "The owner sees your name. On most links, the owner approves each message before the agent gets it.",
+  "e24d5438455db006": "Shared page",
+  "8cfbda214ec1bd78": "Click an element",
+  "80dae8e75410cbdb": "Pick element",
+  "950eea5fcee22343": "Reload page",
+  "dc5860bd629306f7": "Open page in a new tab",
+  "4819d580326faf35": "Close page",
   "adbd941b0bcc0657": [["hours"], "h left"],
   "ef237bd6b17dbad7": [["minutes"], "m left"],
   "9c9580fffa6eb6c2": ["Attach up to ", ["count"], " files to a message."],

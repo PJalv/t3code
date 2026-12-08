@@ -100,6 +100,8 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Create a guest link", msg("Create a guest link")],
   ["Stop a guest link", msg("Stop a guest link")],
   ["Check a guest link", msg("Check a guest link")],
+  ["Share a page with guests", msg("Share a page with guests")],
+  ["Hide a page from guests", msg("Hide a page from guests")],
   ["Update T3 thread metadata", msg("Update T3 thread metadata")],
   ["List workspace branches", msg("List workspace branches")],
   ["List preview tabs", msg("List preview tabs")],

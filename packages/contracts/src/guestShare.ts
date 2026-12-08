@@ -55,6 +55,16 @@ export const ThreadGuestMessage = Schema.Struct({
 });
 export type ThreadGuestMessage = typeof ThreadGuestMessage.Type;
 
+/** Workspace HTML pages the owner lets the share's guests open. */
+export const GUEST_SHARE_MAX_PAGES = 20;
+
+export const ThreadGuestSharePage = Schema.Struct({
+  /** Relative to the thread's workspace, with `/` separators. */
+  path: TrimmedNonEmptyString,
+  addedAt: IsoDateTime,
+});
+export type ThreadGuestSharePage = typeof ThreadGuestSharePage.Type;
+
 export const ThreadGuestShare = Schema.Struct({
   id: GuestShareId,
   /** The T3 Connect tunnel hostname the link points at. Guest routes require it to still serve. */
@@ -70,6 +80,8 @@ export const ThreadGuestShare = Schema.Struct({
   maxGuests: Schema.optional(PositiveInt),
   /** Everyone who joined, in order. Absent on older shares, whose only guest is `guestName`. */
   guests: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
+  /** Pages guests can open, with the files those pages load. Absent when none were added. */
+  pages: Schema.optional(Schema.Array(ThreadGuestSharePage)),
 });
 export type ThreadGuestShare = typeof ThreadGuestShare.Type;
 
@@ -86,6 +98,25 @@ export const guestShareMaxGuests = (share: Pick<ThreadGuestShare, "maxGuests">):
 export const guestShareGuestNames = (
   share: Pick<ThreadGuestShare, "guestName" | "guests">,
 ): ReadonlyArray<string> => share.guests ?? (share.guestName === null ? [] : [share.guestName]);
+
+export const guestSharePages = (
+  share: Pick<ThreadGuestShare, "pages"> | null | undefined,
+): ReadonlyArray<ThreadGuestSharePage> => share?.pages ?? [];
+
+const GUEST_PAGE_EXTENSION = /\.html?$/i;
+
+/**
+ * A page path as a share stores it: relative, `/`-separated, an `.html` or `.htm` file, and with
+ * no hidden or parent segments. Null when `path` cannot be one.
+ */
+export function guestSharePagePath(path: string): string | null {
+  const trimmed = path.trim().replace(/^(?:\.\/)+/, "");
+  if (trimmed === "" || trimmed.includes("\\") || trimmed.includes("\0")) return null;
+  if (trimmed.startsWith("/") || /^[a-zA-Z]:/.test(trimmed)) return null;
+  const segments = trimmed.split("/");
+  if (segments.some((segment) => segment === "" || segment.startsWith("."))) return null;
+  return GUEST_PAGE_EXTENSION.test(trimmed) ? trimmed : null;
+}
 
 export const GuestShareCreateInput = Schema.Struct({
   threadId: ThreadId,
@@ -200,6 +231,12 @@ export const GUEST_ATTACHMENT_ROUTE = `${GUEST_ROUTE_PREFIX}/attachment`;
  * `?share=<share id>&path=<absolute path>`.
  */
 export const GUEST_MEDIA_ROUTE = `${GUEST_ROUTE_PREFIX}/media`;
+/**
+ * A shared page, or a file one loads: `/api/guest/pages/<pages token>/<workspace path>`. The
+ * token is in the path because pages run sandboxed, so their requests carry no guest cookie, and
+ * relative URLs inside a page keep the path but drop any query.
+ */
+export const GUEST_PAGES_ROUTE_PREFIX = `${GUEST_ROUTE_PREFIX}/pages`;
 /** A full-trust guest stops the active run: `?share=<share id>`, body `GuestStopRequest`. */
 export const GUEST_STOP_ROUTE = `${GUEST_ROUTE_PREFIX}/stop`;
 /** A full-trust guest answers a pending request: `?share=<share id>`, body `GuestRespondRequest`. */

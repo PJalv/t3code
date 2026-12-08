@@ -3,6 +3,7 @@ import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   GUEST_HISTORY_ROUTE,
+  GUEST_PAGES_ROUTE_PREFIX,
   GUEST_ROUTE_PREFIX,
   GUEST_SHARE_PARAM,
   GuestShareId,
@@ -15,6 +16,7 @@ import {
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -22,8 +24,15 @@ import { HttpRouter } from "effect/http";
 
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import { buildBoundedThreadStreamSnapshot } from "../orchestration-v2/ThreadStream.ts";
-import { GuestShareService } from "./GuestShareService.ts";
+import { GuestShareAccessError, GuestShareService } from "./GuestShareService.ts";
+import * as ServerConfig from "../config.ts";
+import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as GuestHttp from "./http.ts";
+
+const layerFiles = WorkspacePaths.layer.pipe(
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-guest-http-" })),
+  Layer.provideMerge(NodeServices.layer),
+);
 
 const decodeGuestStreamEvent = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.toCodecJson(GuestStreamEvent)),
@@ -104,6 +113,7 @@ it.effect("negotiates compact guest SSE snapshots and history pages on the wire"
         Layer.provideMerge(
           Layer.mergeAll(NodeHttpPlatform.layer, NodeServices.layer, NodeCrypto.layerDigest),
         ),
+        Layer.provideMerge(layerFiles),
       );
       const { handler, dispose } = HttpRouter.toWebHandler(layerApp, { disableLogger: true });
       yield* Effect.addFinalizer(() => Effect.promise(dispose));
@@ -200,4 +210,70 @@ it.effect("negotiates compact guest SSE snapshots and history pages on the wire"
       assert.strictEqual(decodedHistory.items[0]?.item.id, turnItem.id);
     }),
   ),
+);
+
+it.effect("serves shared pages and only the files they load", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-guest-pages-" });
+      const files: Record<string, string> = {
+        "site/index.html":
+          '<link rel="stylesheet" href="style.css?v=2"><script src="../lib/app.js"></script><a href="other.html">x</a>',
+        "site/style.css": 'body { background: url("img/bg.png") }',
+        "site/img/bg.png": "png",
+        "lib/app.js":
+          'document.body.style.backgroundImage = "url(\'img/hero.png\')"; const p = "img/logo.svg";',
+        "site/img/logo.svg": "<svg/>",
+        "site/other.html": "<p>other</p>",
+        "site/secret.png": "secret",
+        "site/.env.js": "secret",
+      };
+      for (const [path, text] of Object.entries(files)) {
+        yield* fileSystem.makeDirectory(`${root}/${path.slice(0, path.lastIndexOf("/"))}`, {
+          recursive: true,
+        });
+        yield* fileSystem.writeFileString(`${root}/${path}`, text);
+      }
+      const layerApp = GuestHttp.layer.pipe(
+        Layer.provideMerge(
+          Layer.mock(GuestShareService)({
+            pages: (token) =>
+              token === "good"
+                ? Effect.succeed({ workspaceRoot: root, pages: ["site/index.html"] })
+                : Effect.fail(new GuestShareAccessError({ reason: "inactive" })),
+          }),
+        ),
+        Layer.provideMerge(
+          Layer.mergeAll(NodeHttpPlatform.layer, NodeServices.layer, NodeCrypto.layerDigest),
+        ),
+        Layer.provideMerge(layerFiles),
+      );
+      const { handler, dispose } = HttpRouter.toWebHandler(layerApp, { disableLogger: true });
+      yield* Effect.addFinalizer(() => Effect.promise(dispose));
+      const get = (token: string, path: string) =>
+        Effect.promise(() =>
+          handler(new Request(`http://localhost${GUEST_PAGES_ROUTE_PREFIX}/${token}/${path}`)),
+        );
+
+      const page = yield* get("good", "site/index.html");
+      assert.strictEqual(page.status, 200);
+      assert.match(page.headers.get("content-security-policy") ?? "", /sandbox/);
+      assert.strictEqual(page.headers.get("referrer-policy"), "no-referrer");
+      assert.match(yield* Effect.promise(() => page.text()), /t3\/guest-page\/pick-mode/);
+
+      for (const path of ["site/style.css", "site/img/bg.png", "lib/app.js", "site/img/logo.svg"]) {
+        assert.strictEqual((yield* get("good", path)).status, 200, path);
+      }
+      for (const path of [
+        "site/other.html",
+        "site/secret.png",
+        "site/.env.js",
+        "site%2F..%2F..%2Fetc%2Fpasswd",
+      ]) {
+        assert.strictEqual((yield* get("good", path)).status, 404, path);
+      }
+      assert.strictEqual((yield* get("stale", "site/index.html")).status, 403);
+    }),
+  ).pipe(Effect.provide(NodeServices.layer)),
 );

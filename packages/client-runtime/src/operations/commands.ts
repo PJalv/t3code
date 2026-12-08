@@ -32,6 +32,7 @@ import {
   type ThreadEnvMode,
   type UploadChatAttachment,
   type GuestMessageId,
+  TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import { derivePendingBackgroundWork } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
@@ -599,6 +600,23 @@ export const closeGuestShare = Effect.fn("EnvironmentCommands.closeGuestShare")(
   input: CloseGuestShareInput,
 ) {
   return yield* simpleThreadCommand("thread.guest-share.close", input);
+});
+
+export interface SetGuestSharePageInput extends ThreadCommandInput {
+  /** Relative to the thread's workspace. */
+  readonly path: string;
+  readonly shared: boolean;
+}
+/** Lets the thread's guests open a workspace page, or stops letting them. */
+export const setGuestSharePage = Effect.fn("EnvironmentCommands.setGuestSharePage")(function* (
+  input: SetGuestSharePageInput,
+) {
+  return yield* dispatch({
+    type: input.shared ? "thread.guest-share.page.add" : "thread.guest-share.page.remove",
+    commandId: yield* allocateCommandId(input),
+    threadId: input.threadId,
+    path: TrimmedNonEmptyString.make(input.path),
+  });
 });
 
 export interface ResolveGuestMessageInput extends ThreadCommandInput {

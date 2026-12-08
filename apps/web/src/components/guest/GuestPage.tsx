@@ -21,7 +21,14 @@ import {
   nextEarlierHistoryContinuationBudget,
 } from "@t3tools/client-runtime/state/thread-history-merge";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ArrowUpIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { guestPagePickText } from "@t3tools/shared/guestPagePick";
+import {
+  AppWindowIcon,
+  ArrowUpIcon,
+  MousePointerClickIcon,
+  PaperclipIcon,
+  XIcon,
+} from "lucide-react";
 import {
   useEffect,
   useReducer,
@@ -52,6 +59,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import type { TimelineRow } from "../chat/timelineRowContext";
 import { GuestHtmlRender } from "./GuestHtmlRender";
+import { GuestPageFrame, type GuestPagePickedElement, guestPagesRevision } from "./GuestPageFrame";
 import { GuestPendingRequests, GuestStopButton, useGuestComposerHint } from "./GuestControls";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -441,8 +449,21 @@ function NameForm({
 }
 
 /** The owner's timeline, read-only, with the guest's own messages and composer below it. */
+/** Elements a guest can pick into one message. */
+const MAX_PICKS = 3;
+
 function GuestThread({
-  view: { shareId, title, expiresAt, messages, model, trust = "approve", viewerName },
+  view: {
+    shareId,
+    title,
+    expiresAt,
+    messages,
+    model,
+    trust = "approve",
+    viewerName,
+    pages = [],
+    pagesUrl,
+  },
   projection,
   awaitingRowIds,
   historyControls,
@@ -465,57 +486,86 @@ function GuestThread({
       <GuestHtmlRender itemId={row.id} reference={row.htmlRender} shareId={shareId} />
     ),
   );
+  const gt = useGT();
+  const [openPage, setOpenPage] = useState<string | null>(null);
+  // A page the owner stopped sharing closes.
+  const shownPage =
+    pagesUrl !== undefined && openPage !== null && pages.includes(openPage) ? openPage : null;
+  const [picks, setPicks] = useState<ReadonlyArray<GuestPagePickedElement>>([]);
   return (
     <>
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h1>
+        {pagesUrl !== undefined && pages.length > 0 && shownPage === null ? (
+          <Button size="xs" variant="outline" onClick={() => setOpenPage(pages[0] ?? null)}>
+            <AppWindowIcon />
+            {pages.length === 1 ? gt`Open page` : gt`Pages (${{ count: pages.length }})`}
+          </Button>
+        ) : null}
         <ExpiryLabel expiresAt={expiresAt} />
       </header>
-      <HostImageUrlContext value={hostImageUrl}>
-        <ReadOnlyThreadTimeline
-          // No ":" so the timeline finds no environment thread behind the key.
-          threadKey={`guest-${shareId}`}
-          projection={projection}
-          historyControls={historyControls}
-          turnItemSource={turnItemSource}
-          attachmentUrls={attachmentUrls}
-          onImageExpand={openExpandedImage}
-          onFileOpen={openFile}
-          renderHtmlRender={renderHtmlRender}
-          renderFooter={(items) => {
-            const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
-            return unplaced.length === 0 ? null : (
-              <ol className="chat-content-lane flex flex-col gap-4 pb-4">
-                {unplaced.map((message) => (
-                  <li key={message.id}>
-                    <UnplacedGuestMessage
-                      shareId={shareId}
-                      message={message}
-                      viewerName={viewerName}
-                      fullTrust={trust === "full"}
-                    />
-                  </li>
-                ))}
-              </ol>
-            );
-          }}
-        >
-          {({ scrollToEnd }) => (
-            <div className={cn(LANE, "flex shrink-0 flex-col gap-2 pb-4")}>
-              {trust === "full" ? (
-                <GuestPendingRequests shareId={shareId} projection={projection} />
-              ) : null}
-              <GuestComposer
-                shareId={shareId}
-                model={model}
-                trust={trust}
-                projection={projection}
-                onSent={scrollToEnd}
-              />
-            </div>
-          )}
-        </ReadOnlyThreadTimeline>
-      </HostImageUrlContext>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        {pagesUrl !== undefined && shownPage !== null ? (
+          <GuestPageFrame
+            pagesUrl={pagesUrl}
+            pages={pages}
+            page={shownPage}
+            revision={guestPagesRevision(projection)}
+            onSelectPage={setOpenPage}
+            onClose={() => setOpenPage(null)}
+            onPick={(picked) => setPicks((current) => [...current, picked].slice(-MAX_PICKS))}
+          />
+        ) : null}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <HostImageUrlContext value={hostImageUrl}>
+            <ReadOnlyThreadTimeline
+              // No ":" so the timeline finds no environment thread behind the key.
+              threadKey={`guest-${shareId}`}
+              projection={projection}
+              historyControls={historyControls}
+              turnItemSource={turnItemSource}
+              attachmentUrls={attachmentUrls}
+              onImageExpand={openExpandedImage}
+              onFileOpen={openFile}
+              renderHtmlRender={renderHtmlRender}
+              renderFooter={(items) => {
+                const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
+                return unplaced.length === 0 ? null : (
+                  <ol className="chat-content-lane flex flex-col gap-4 pb-4">
+                    {unplaced.map((message) => (
+                      <li key={message.id}>
+                        <UnplacedGuestMessage
+                          shareId={shareId}
+                          message={message}
+                          viewerName={viewerName}
+                          fullTrust={trust === "full"}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                );
+              }}
+            >
+              {({ scrollToEnd }) => (
+                <div className={cn(LANE, "flex shrink-0 flex-col gap-2 pb-4")}>
+                  {trust === "full" ? (
+                    <GuestPendingRequests shareId={shareId} projection={projection} />
+                  ) : null}
+                  <GuestComposer
+                    shareId={shareId}
+                    model={model}
+                    trust={trust}
+                    projection={projection}
+                    picks={picks}
+                    onPicksChange={setPicks}
+                    onSent={scrollToEnd}
+                  />
+                </div>
+              )}
+            </ReadOnlyThreadTimeline>
+          </HostImageUrlContext>
+        </div>
+      </div>
     </>
   );
 }
@@ -646,12 +696,17 @@ function GuestComposer({
   model,
   trust,
   projection,
+  picks,
+  onPicksChange,
   onSent,
 }: {
   readonly shareId: GuestShareView["shareId"];
   readonly model: GuestThreadModel;
   readonly trust: "approve" | "full";
   readonly projection: OrchestrationV2ThreadProjection;
+  /** Elements picked on shared pages; each goes into the message as a block of text. */
+  readonly picks: ReadonlyArray<GuestPagePickedElement>;
+  readonly onPicksChange: (picks: ReadonlyArray<GuestPagePickedElement>) => void;
   /** The guest's own message comes into view even if they had scrolled up, as the owner's does. */
   readonly onSent: () => void;
 }) {
@@ -681,8 +736,18 @@ function GuestComposer({
     if (problem === null) setFiles(next);
   };
   const send = async () => {
-    const trimmed = text.trim();
+    const sentPicks = picks;
+    const trimmed = [
+      text.trim(),
+      ...sentPicks.map(({ page, pick }) => guestPagePickText(page, pick)),
+    ]
+      .filter((part) => part !== "")
+      .join("\n\n");
     if ((trimmed === "" && files.length === 0) || sending) return;
+    if (trimmed.length > GUEST_MESSAGE_MAX_LENGTH) {
+      setError(gt`Shorten the message or remove a picked element.`);
+      return;
+    }
     setSending(true);
     const sentFiles = files;
     const sentTextEdit = textEdits.current;
@@ -701,6 +766,7 @@ function GuestComposer({
       onSent();
       if (textEdits.current === sentTextEdit) setText("");
       setFiles((current) => current.filter((staged) => !sentFiles.includes(staged)));
+      onPicksChange(picks.filter((picked) => !sentPicks.includes(picked)));
     }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -771,6 +837,35 @@ function GuestComposer({
           ))}
         </ul>
       ) : null}
+      {picks.length > 0 ? (
+        <ul className="flex flex-wrap gap-2" aria-label={gt`Picked elements`}>
+          {picks.map((picked, index) => (
+            <li
+              // Picks have no identity of their own, and the list only grows at the end.
+              // oxlint-disable-next-line react/no-array-index-key
+              key={index}
+              className="flex h-8 max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 ps-2 pe-1 text-xs"
+            >
+              <MousePointerClickIcon
+                aria-hidden
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+              <span className="shrink-0 font-mono">{picked.pick.tagName.toLowerCase()}</span>
+              {picked.pick.text ? (
+                <span className="max-w-48 truncate">{picked.pick.text}</span>
+              ) : null}
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`Remove picked element`}
+                onClick={() => onPicksChange(picks.filter((candidate) => candidate !== picked))}
+              >
+                <XIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <textarea
         aria-label={gt({ context: "message input" })`Message`}
         placeholder={gt({ context: "message input" })`Message`}
@@ -818,7 +913,7 @@ function GuestComposer({
         <button
           type="submit"
           aria-label={gt({ context: "verb, sends the message" })`Send`}
-          disabled={sending || (text.trim() === "" && files.length === 0)}
+          disabled={sending || (text.trim() === "" && files.length === 0 && picks.length === 0)}
           className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs hover:bg-message-action-hover focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64"
         >
           <ArrowUpIcon aria-hidden className="size-4" />

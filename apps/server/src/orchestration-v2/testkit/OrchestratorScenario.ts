@@ -143,6 +143,8 @@ function commandThreadIds(command: OrchestrationV2Command): ReadonlyArray<Thread
     case "thread.unarchive":
     case "thread.delete":
     case "thread.guest-share.close":
+    case "thread.guest-share.page.add":
+    case "thread.guest-share.page.remove":
     case "thread.guest-message.dismiss":
     case "thread.settle":
     case "thread.auto-settle":

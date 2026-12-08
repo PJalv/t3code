@@ -2,6 +2,7 @@ import {
   type ChatAttachment,
   ChatAttachmentId,
   CommandId,
+  GUEST_PAGES_ROUTE_PREFIX,
   GUEST_SHARE_MAX_GUESTS,
   GUEST_SHARE_TTL_MS,
   GuestMessageId,
@@ -14,6 +15,7 @@ import {
   type GuestStopRequest,
   type GuestStreamEvent,
   type GuestSubmitRequest,
+  guestSharePages,
   guestShareTrust,
   MessageId,
   type OrchestrationV2AppThread,
@@ -64,6 +66,7 @@ import {
 } from "../orchestration-v2/WireProjection.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
@@ -222,6 +225,17 @@ export class GuestShareService extends Context.Service<
       session: string,
       path: string,
     ) => Effect.Effect<{ readonly path: string; readonly mimeType: string }, GuestShareAccessError>;
+    /**
+     * Checks a pages token against the live share. Returns the shared pages and the directory
+     * their paths are relative to; the caller decides which files those pages may load.
+     */
+    readonly pages: (token: string) => Effect.Effect<
+      {
+        readonly workspaceRoot: string;
+        readonly pages: ReadonlyArray<string>;
+      },
+      GuestShareAccessError
+    >;
   }
 >()("t3/guest/GuestShareService") {}
 
@@ -265,22 +279,22 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const analytics = yield* AnalyticsService.AnalyticsService;
   const documents = yield* DocumentText.DocumentText;
+  const projects = yield* ProjectService.ProjectService;
   const signer = yield* PayloadSigner.make(SIGNING_SECRET_NAME);
   /** A truncated HMAC keeps invite links short. 128 bits is still far beyond guessing range. */
-  const inviteSignature = (shareId: string) =>
-    signer.sign(`guest-invite:${shareId}`).pipe(
+  const shareSignature = (purpose: "guest-invite" | "guest-pages", shareId: string) =>
+    signer.sign(`${purpose}:${shareId}`).pipe(
       Effect.orDie,
       Effect.map((signature) =>
         base64UrlEncode(Buffer.from(signature, "base64url").subarray(0, INVITE_SIGNATURE_BYTES)),
       ),
     );
 
-  // Tokens are derived from the share id, so nothing secret is stored and replacing or closing
-  // the share in the thread projection revokes every token for it. An invite is
-  // `<shareId>.<signature>` and the thread is looked up by share id; a session token carries
-  // signed claims.
-  const signInvite = (shareId: GuestShareId) =>
-    inviteSignature(shareId).pipe(Effect.map((signature) => `${shareId}.${signature}`));
+  // Tokens derive from the share id, so replacing or closing the share revokes them all. Invite
+  // and pages tokens are `<shareId>.<signature>` signed for different purposes, so neither works
+  // as the other; a session token carries signed claims.
+  const signShareToken = (purpose: "guest-invite" | "guest-pages", shareId: GuestShareId) =>
+    shareSignature(purpose, shareId).pipe(Effect.map((signature) => `${shareId}.${signature}`));
   const signSession = (claims: SessionClaims) => {
     const payload = base64UrlEncode(JSON.stringify(claims));
     return signer.sign(payload).pipe(
@@ -292,10 +306,13 @@ const make = Effect.gen(function* () {
     const [payload, signature, extra] = token.split(".");
     return payload && signature && extra === undefined ? { payload, signature } : null;
   };
-  const verifyInvite = Effect.fn("GuestShareService.verifyInvite")(function* (token: string) {
+  const verifyShareToken = Effect.fn("GuestShareService.verifyShareToken")(function* (
+    token: string,
+    purpose: "guest-invite" | "guest-pages",
+  ) {
     const parts = splitToken(token);
     if (parts === null) return Option.none<SessionClaims>();
-    const expected = yield* inviteSignature(parts.payload);
+    const expected = yield* shareSignature(purpose, parts.payload);
     if (!timingSafeEqualBase64Url(parts.signature, expected)) {
       return Option.none<SessionClaims>();
     }
@@ -352,9 +369,13 @@ const make = Effect.gen(function* () {
   /** Checks a token against the live share: same id, not expired, and Connect still serving it. */
   const authorize = Effect.fn("GuestShareService.authorize")(function* (
     token: string,
-    kind: "invite" | "session",
+    kind: "invite" | "session" | "pages",
   ) {
-    const claims = yield* kind === "invite" ? verifyInvite(token) : verifySession(token);
+    const claims = yield* kind === "invite"
+      ? verifyShareToken(token, "guest-invite")
+      : kind === "pages"
+        ? verifyShareToken(token, "guest-pages")
+        : verifySession(token);
     if (Option.isNone(claims)) {
       return yield* new GuestShareAccessError({ reason: "invalid" });
     }
@@ -370,7 +391,7 @@ const make = Effect.gen(function* () {
       thread.archivedAt !== null ||
       thread.deletedAt !== null ||
       DateTime.toEpochMillis(now) >= Date.parse(share.expiresAt) ||
-      (kind === "session" && share.guestName === null) ||
+      (kind !== "invite" && share.guestName === null) ||
       (yield* endpointHost) !== share.host
     ) {
       return yield* inactive;
@@ -409,7 +430,7 @@ const make = Effect.gen(function* () {
     if (!thread.guestShare || thread.guestShare.id !== shareId) {
       return yield* new GuestShareCreateError({ reason: "changed" });
     }
-    const credential = yield* signInvite(shareId);
+    const credential = yield* signShareToken("guest-invite", shareId);
     return { url: `https://${host}/guest#${credential}`, share: thread.guestShare };
   });
 
@@ -690,12 +711,15 @@ const make = Effect.gen(function* () {
     }
     // Read once; a provider configured mid-share shows after the guest reconnects.
     const providers = yield* providerRegistry.getProviders;
-    const viewOf = (current: OrchestrationV2AppThread) =>
-      guestShareView(
+    const pagesUrl = `${GUEST_PAGES_ROUTE_PREFIX}/${yield* signShareToken("guest-pages", share.id)}/`;
+    const viewOf = (current: OrchestrationV2AppThread) => {
+      const view = guestShareView(
         current,
         guestThreadModel(current.modelSelection, providers),
         claims.guestName ?? null,
       );
+      return view === null || view.pages === undefined ? view : { ...view, pagesUrl };
+    };
     const initialView = viewOf(snapshot.projection.thread);
     if (initialView === null) return yield* inactive;
 
@@ -946,6 +970,19 @@ const make = Effect.gen(function* () {
     return { path, mimeType };
   });
 
+  const pages = Effect.fn("GuestShareService.pages")(function* (token: string) {
+    const { thread, share } = yield* authorize(token, "pages");
+    const shared = guestSharePages(share).map((page) => page.path);
+    if (shared.length === 0) return yield* unavailable;
+    const workspaceRoot =
+      thread.worktreePath ??
+      Option.getOrUndefined(
+        yield* projects.getById(thread.projectId).pipe(Effect.orElseSucceed(Option.none)),
+      )?.workspaceRoot;
+    if (workspaceRoot === undefined) return yield* unavailable;
+    return { workspaceRoot, pages: shared };
+  });
+
   return GuestShareService.of({
     create,
     redeem,
@@ -960,6 +997,7 @@ const make = Effect.gen(function* () {
     commandOutput,
     attachment,
     media,
+    pages,
   });
 });
 

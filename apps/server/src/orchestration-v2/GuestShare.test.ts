@@ -209,3 +209,46 @@ it.effect("brings a settled thread back when its guest sends a request", () =>
     assert.isNull(thread.settledAt);
   }).pipe(Effect.provide(layerTest)),
 );
+
+it.effect("adds each workspace page to a share once and drops pages with the link", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* setup;
+    const page = (
+      type: "thread.guest-share.page.add" | "thread.guest-share.page.remove",
+      path: string,
+      id: string,
+    ) => orchestrator.dispatch({ type, commandId: CommandId.make(id), threadId, path });
+    const pages = Effect.map(orchestrator.getThreadRecords(threadId, []), ({ thread }) =>
+      thread.guestShare?.pages?.map((entry) => entry.path),
+    );
+
+    yield* page("thread.guest-share.page.add", "./site/index.html", "page-add-1");
+    yield* page("thread.guest-share.page.add", "site/index.html", "page-add-2");
+    assert.deepStrictEqual(yield* pages, ["site/index.html"]);
+    for (const [path, id] of [
+      ["../outside.html", "page-add-parent"],
+      ["/etc/index.html", "page-add-absolute"],
+      [".hidden/index.html", "page-add-hidden"],
+      ["site/style.css", "page-add-css"],
+    ] as const) {
+      assert.isTrue(
+        Exit.isFailure(yield* Effect.exit(page("thread.guest-share.page.add", path, id))),
+      );
+    }
+
+    yield* page("thread.guest-share.page.remove", "site/index.html", "page-remove-1");
+    yield* page("thread.guest-share.page.remove", "site/index.html", "page-remove-2");
+    assert.deepStrictEqual(yield* pages, []);
+
+    yield* page("thread.guest-share.page.add", "site/index.html", "page-add-3");
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.open",
+      commandId: CommandId.make("reopen-guest-share"),
+      threadId,
+      shareId: GuestShareId.make("share:two"),
+      host: "env.t3.test",
+      expiresAt: DateTime.formatIso(DateTime.add(yield* DateTime.now, { hours: 24 })),
+    });
+    assert.isUndefined(yield* pages);
+  }).pipe(Effect.provide(layerTest)),
+);

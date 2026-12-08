@@ -417,6 +417,11 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   t3_thread_share_create: tool(["Create", "Creating", "Created", "a guest link"], "thread-share"),
   t3_thread_share_stop: tool(["Stop", "Stopping", "Stopped", "a guest link"], "thread-share"),
   t3_thread_share_status: tool(["Check", "Checking", "Checked", "a guest link"], "thread-share"),
+  t3_thread_share_addPage: tool(
+    ["Share", "Sharing", "Shared", "a page with guests"],
+    "thread-share",
+  ),
+  t3_thread_share_removePage: tool(["Hide", "Hiding", "Hid", "a page from guests"], "thread-share"),
   t3_thread_update: tool(["Update", "Updating", "Updated", "T3 thread metadata"], "thread-update"),
   t3_worktree_list: tool(["List", "Listing", "Listed", "workspace branches"], "worktree-list"),
   t3_preview_list: tool(["List", "Listing", "Listed", "preview tabs"], "browser", "browser"),

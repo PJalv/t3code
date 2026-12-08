@@ -5930,6 +5930,8 @@
   "d1e1c056f4b8020d": "Gastlink erstellen",
   "4a7e76c5737d6e11": "Gastlink beenden",
   "8d8f64e949be32f0": "Gastlink prüfen",
+  "bc2ec0c3f2666612": "Seite mit Gästen teilen",
+  "91d1189347b02c6b": "Seite vor Gästen verbergen",
   "aabc7679b1936396": "Metadaten des T3-Threads aktualisieren",
   "bfe15d7f26aa7012": "Branches des Arbeitsbereichs auflisten",
   "509b376752a0aaac": "Vorschau-Tabs auflisten",
@@ -9968,6 +9970,17 @@
   "af8e1d92718e0823": "The link expires in 24 hours.",
   "22b64f4a5b05269d": "Wird erstellt...",
   "ec5e89ce54bc1048": "Link erstellen",
+  "e82459004a28f1e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Seite"],
+        "other": [["count"], " Seiten"]
+      }
+    ]
+  ],
+  "99b601651ca0ac49": [["path"], " nicht mehr für Gäste anzeigen"],
   "c3b6ea52a65ae25f": [["names"], " are guests"],
   "e2b5f170e6809236": [["guestName"], " ist Gast"],
   "012e3236dca5e881": "Gastlink aktiv",
@@ -9994,6 +10007,7 @@
   "7a23f3b094bef175": "People who can join",
   "abd89e9eefedf11b": "Fertig",
   "18d166056c1ab6ff": "Freigabe beenden",
+  "b949813225498ba7": "Seiten, die Gäste öffnen können",
   "7a2d510eac9e4587": "Gastlink abgelaufen",
   "a43197fc01c3931b": "Der Thread konnte nicht verschoben werden.",
   "f8aff030f772cdeb": "Rechner, auf dem fortgesetzt wird",
@@ -12660,6 +12674,24 @@
   "924d45f1b5ad9588": [["error"], " Speichere sie, um sie in einer anderen App zu öffnen."],
   "e26efca047ed0020": "Schriftvorschau",
   "570fc00b92df0235": "Victor jagt zwölf Boxkämpfer quer über den großen Sylter Deich.",
+  "e402c473457c1404": "Diese Seite Gästen nicht mehr zeigen",
+  "badcdf9c092d225c": "Diese Seite Gästen zeigen",
+  "ff4ae77120feead2": "Diese Seite Gästen zeigen?",
+  "c74371c43755e74c": [
+    "Alle mit dem Gastlink können",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "bis der Link endet, öffnen – samt der Stylesheets, Skripte und Bilder, die sie lädt. Sie sehen deine Änderungen, sobald du sie speicherst."
+  ],
+  "5e5878ae8d823686": "Seite zeigen",
   "cc8b5716a766fe74": "Die Datei wird noch geladen. Versuche es gleich noch einmal.",
   "c4a5b06fc0f4f2b0": "Der Textbetrachter wurde beendet.",
   "1b8673101ad26dfd": "Der Textbetrachter konnte nicht geladen werden. Schließe die Datei und versuche es erneut.",
@@ -12717,16 +12749,6 @@
       {
         "one": [["count"], " Folie"],
         "other": [["count"], " Folien"]
-      }
-    ]
-  ],
-  "e82459004a28f1e9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Seite"],
-        "other": [["count"], " Seiten"]
       }
     ]
   ],
@@ -12926,15 +12948,26 @@
   "df5572b5037fcc00": "Dieser Link ist abgelaufen",
   "b9c414af6d2a3ed0": "Der Besitzer hat die Freigabe dieses Threads beendet.",
   "f6edcb17e2af24fe": "Dein Name",
+  "93a52d6802cd4bf1": "Seite öffnen",
+  "fe96e791bf1a377b": ["Seiten (", ["count"], ")"],
   "f5506b73a24c8877": "Du",
   "9133aab202ae40be": ["Modell: ", ["model"]],
+  "87e600a6d04ec1a5": "Kürze die Nachricht oder entferne ein ausgewähltes Element.",
   "d850daf1b6b2ef12": "Angehängte Dateien",
+  "67ab047e75c8821f": "Ausgewählte Elemente",
+  "e92cb69522d6b911": "Ausgewähltes Element entfernen",
   "ef4769c41092fcfd": "Nachricht",
   "9d6809340878123a": "Anzuhängende Dateien",
   "da213f610a6cea88": "Senden",
   "cca4308fd3271348": "Einem geteilten Thread beitreten",
   "5ff008032f77bf33": "Beitreten",
   "92b6b5fc30a7669c": "The owner sees your name. On most links, the owner approves each message before the agent gets it.",
+  "e24d5438455db006": "Geteilte Seite",
+  "8cfbda214ec1bd78": "Klicke auf ein Element",
+  "80dae8e75410cbdb": "Element auswählen",
+  "950eea5fcee22343": "Seite neu laden",
+  "dc5860bd629306f7": "Seite in neuem Tab öffnen",
+  "4819d580326faf35": "Seite schließen",
   "adbd941b0bcc0657": ["Noch ", ["hours"], " Std."],
   "ef237bd6b17dbad7": ["Noch ", ["minutes"], " Min."],
   "9c9580fffa6eb6c2": ["Hänge bis zu ", ["count"], " Dateien an eine Nachricht an."],

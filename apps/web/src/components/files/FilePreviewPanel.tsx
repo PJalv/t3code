@@ -42,6 +42,7 @@ import {
 } from "@pierre/diffs/edit";
 import { EditProvider, File, Virtualizer } from "@pierre/diffs/react";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
+import { GuestSharePageAction } from "./GuestSharePageAction";
 import { useEditableAfterHighlight } from "./useEditableAfterHighlight";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import {
@@ -1808,6 +1809,9 @@ function FilePreviewPanelContent({
             >
               <Globe2 className="size-3.5" />
             </FileSurfaceAction>
+          ) : null}
+          {isHtml && !isHostFile && relativePath !== null ? (
+            <GuestSharePageAction threadRef={threadRef} relativePath={relativePath} />
           ) : null}
           {handleSave ? (
             <FileSurfaceAction label={gt`Save file`} onPress={handleSave}>

@@ -2,8 +2,11 @@ import {
   type CommandId,
   guestShareGuestNames,
   guestShareMaxGuests,
+  guestSharePagePath,
+  guestSharePages,
   guestShareTrust,
   pendingGuestMessageCount,
+  TrimmedNonEmptyString,
   type ThreadGuestShare,
   type RuntimeRequestId,
   ThreadId,
@@ -28,6 +31,7 @@ import {
 import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedTaskModes.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as GuestShareService from "../../../guest/GuestShareService.ts";
+import { threadWorkspaceRoot } from "../../../project/threadWorkspaceRoot.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
@@ -482,6 +486,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
                   ...guestLink(share),
                   guests: guestShareGuestNames(share),
                   pendingMessages: pendingGuestMessageCount(share),
+                  pages: guestSharePages(share).map((page) => page.path),
                 },
         };
       }),
@@ -493,6 +498,31 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
           return yield* dispatch(input.threadId, (common) => ({
             ...common,
             type: "thread.guest-share.close",
+          }));
+        }
+        if (input.action === "addPage" || input.action === "removePage") {
+          const { projection } = yield* readThread(input.threadId);
+          const root = yield* threadWorkspaceRoot(projection.thread.id);
+          const given = input.path?.trim() ?? "";
+          // An absolute path inside the thread's workspace names the same page.
+          const path = guestSharePagePath(
+            root !== undefined && given.startsWith(`${root.replace(/\/+$/, "")}/`)
+              ? given.slice(root.replace(/\/+$/, "").length + 1)
+              : given,
+          );
+          if (path === null) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "`path` must be an .html or .htm file inside the thread's workspace.",
+            });
+          }
+          return yield* dispatch(projection.thread.id, (common) => ({
+            ...common,
+            type:
+              input.action === "addPage"
+                ? "thread.guest-share.page.add"
+                : "thread.guest-share.page.remove",
+            path: TrimmedNonEmptyString.make(path),
           }));
         }
         const { projection } = yield* readThread(input.threadId);

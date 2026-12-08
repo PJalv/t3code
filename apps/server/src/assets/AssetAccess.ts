@@ -395,6 +395,25 @@ const resolveCanonicalWorkspaceFile = Effect.fn("AssetAccess.resolveCanonicalWor
   },
 );
 
+/**
+ * A page a guest link shares, or a file it loads: a real file inside the workspace whose real
+ * path has no hidden segment, and an HTML page or a file type an HTML preview may load.
+ */
+export const resolveGuestPageFile = Effect.fn("AssetAccess.resolveGuestPageFile")(
+  function* (input: { readonly workspaceRoot: string; readonly relativePath: string }) {
+    const file = yield* resolveCanonicalWorkspaceFile(input);
+    if (file === null) return null;
+    const path = yield* Path.Path;
+    const root = yield* ProjectFaviconResolver.optionOnNotFound(canonicalPath(input.workspaceRoot));
+    if (Option.isNone(root)) return null;
+    const relative = path.relative(root.value, file);
+    const extension = path.extname(relative).toLowerCase();
+    const isPage = extension === ".html" || extension === ".htm";
+    if (!isPage && !isPreviewDependencyPath(relative, path)) return null;
+    return relative.split(/[\\/]/).some((segment) => segment.startsWith(".")) ? null : file;
+  },
+);
+
 const resolveCanonicalWorkspaceFileForRequest = (input: {
   readonly workspaceRoot: string;
   readonly relativePath: string;

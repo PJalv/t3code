@@ -2,10 +2,13 @@ import {
   GUEST_PENDING_ATTACHMENT_BYTES_LIMIT,
   GUEST_PENDING_MESSAGE_LIMIT,
   GUEST_RESOLVED_MESSAGE_LIMIT,
+  GUEST_SHARE_MAX_PAGES,
   type GuestMessageAttribution,
   type GuestMessageId,
   guestShareGuestNames,
   guestShareMaxGuests,
+  guestSharePagePath,
+  guestSharePages,
   guestShareTrust,
   type OrchestrationMessageContext,
   type OrchestrationV2AppThread,
@@ -23,6 +26,8 @@ export type GuestShareCommand = Extract<
       | "thread.guest-share.open"
       | "thread.guest-share.redeem"
       | "thread.guest-share.close"
+      | "thread.guest-share.page.add"
+      | "thread.guest-share.page.remove"
       | "thread.guest-message.submit"
       | "thread.guest-message.dismiss";
   }
@@ -132,6 +137,28 @@ export function decideGuestShareCommand(input: {
     }
     case "thread.guest-share.close":
       return share === null ? Result.succeed(thread) : withShare(null);
+    case "thread.guest-share.page.add": {
+      if (share === null || isExpired(share, now))
+        return Result.fail("This thread has no guest link.");
+      const path = guestSharePagePath(command.path);
+      if (path === null) {
+        return Result.fail("Guests can open only .html or .htm files inside the workspace.");
+      }
+      const pages = guestSharePages(share);
+      if (pages.some((page) => page.path === path)) return Result.succeed(thread);
+      if (pages.length >= GUEST_SHARE_MAX_PAGES) {
+        return Result.fail(`A guest link can share up to ${GUEST_SHARE_MAX_PAGES} pages.`);
+      }
+      return withShare({ ...share, pages: [...pages, { path, addedAt: DateTime.formatIso(now) }] });
+    }
+    case "thread.guest-share.page.remove": {
+      const path = guestSharePagePath(command.path) ?? command.path;
+      const pages = guestSharePages(share);
+      if (share === null || !pages.some((page) => page.path === path)) {
+        return Result.succeed(thread);
+      }
+      return withShare({ ...share, pages: pages.filter((page) => page.path !== path) });
+    }
     case "thread.guest-share.redeem": {
       if (share === null || share.id !== command.shareId || isExpired(share, now)) {
         return Result.fail(GUEST_FAILURE.inactive);

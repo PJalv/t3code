@@ -16,12 +16,29 @@ expired work again when you turn it back on.
 3. Send the copied link. Each person joins with their name in their own browser. The link expires after 24 hours.
 4. With the default setting, guest messages appear at the end of the thread (**Request** in the sidebar). Choose **Send** to run as a normal turn (in the thread's current permission mode—review text and files first) or **Dismiss**.
 
-You can also ask an agent to share a thread, stop sharing it, or check who joined. It can create
-links only when it runs in full access or default mode, and it gets back the same link you would copy.
+You can also ask an agent to share a thread, stop sharing it, check who joined, or show guests a
+page. It can create links and show pages only when it runs in full access or default mode, and it
+gets back the same link you would copy.
 
 Choose **Stop sharing** to end the link at once. Archiving or deleting the thread, or creating a new
 link, also ends it. Unlinking T3 Connect also ends the link when using T3 Connect. You can send or
 dismiss guest messages and stop sharing from the mobile app.
+
+## Show guests a web page
+
+While a link is active, guests can open HTML pages from the thread's workspace, for example a site
+the agent is building:
+
+1. Open the `.html` file in the file viewer and choose **Show this page to guests**, then confirm.
+2. Guests choose **Open page**. The page opens next to the thread and reloads when the agent
+   finishes an edit.
+3. Guests choose **Pick element** and click part of the page to add it to their message, so the
+   agent knows which element they mean.
+
+Guests can open only the pages you choose and the styles, scripts, images, and fonts those pages
+name, not the rest of the folder. A file a script builds the address of while it runs does not
+load. To stop showing a page, choose the page count next to **Stop sharing** and remove it. A new
+link starts with no pages.
 
 ## Use your own HTTPS endpoint
 

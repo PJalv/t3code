@@ -5840,6 +5840,8 @@
   "d1e1c056f4b8020d": "Skapa en gästlänk",
   "4a7e76c5737d6e11": "Stoppa en gästlänk",
   "8d8f64e949be32f0": "Kontrollera en gästlänk",
+  "bc2ec0c3f2666612": "Dela en sida med gäster",
+  "91d1189347b02c6b": "Dölj en sida för gäster",
   "aabc7679b1936396": "Uppdatera T3-trådens metadata",
   "bfe15d7f26aa7012": "Lista arbetsytans grenar",
   "509b376752a0aaac": "Lista förhandsvisningsflikar",
@@ -9826,6 +9828,17 @@
   "af8e1d92718e0823": "The link expires in 24 hours.",
   "22b64f4a5b05269d": "Skapar...",
   "ec5e89ce54bc1048": "Skapa länk",
+  "e82459004a28f1e9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sida"],
+        "other": [["count"], " sidor"]
+      }
+    ]
+  ],
+  "99b601651ca0ac49": ["Sluta visa ", ["path"], " för gäster"],
   "c3b6ea52a65ae25f": [["names"], " are guests"],
   "e2b5f170e6809236": [["guestName"], " är gäst"],
   "012e3236dca5e881": "Gästlänken är aktiv",
@@ -9852,6 +9865,7 @@
   "7a23f3b094bef175": "People who can join",
   "abd89e9eefedf11b": "Klar",
   "18d166056c1ab6ff": "Sluta dela",
+  "b949813225498ba7": "Sidor som gäster kan öppna",
   "7a2d510eac9e4587": "Gästlänken har gått ut",
   "a43197fc01c3931b": "Tråden kunde inte flyttas.",
   "f8aff030f772cdeb": "Dator att fortsätta på",
@@ -12476,6 +12490,24 @@
   "924d45f1b5ad9588": [["error"], " Spara det för att öppna det i en annan app."],
   "e26efca047ed0020": "Förhandsvisning av teckensnitt",
   "570fc00b92df0235": "Flygande bäckasiner söka hwila på mjuka tuvor.",
+  "e402c473457c1404": "Sluta visa den här sidan för gäster",
+  "badcdf9c092d225c": "Visa den här sidan för gäster",
+  "ff4ae77120feead2": "Visa den här sidan för gäster?",
+  "c74371c43755e74c": [
+    "Alla med gästlänken kan öppna",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "och de stilmallar, skript och bilder den läser in, tills länken upphör. De ser dina ändringar när du sparar dem."
+  ],
+  "5e5878ae8d823686": "Visa sida",
   "cc8b5716a766fe74": "Filen läses fortfarande in. Försök igen om en stund.",
   "c4a5b06fc0f4f2b0": "Textvisaren stoppades.",
   "1b8673101ad26dfd": "Kunde inte läsa in textvisaren. Stäng filen och försök igen.",
@@ -12533,16 +12565,6 @@
       {
         "one": [["count"], " bild"],
         "other": [["count"], " bilder"]
-      }
-    ]
-  ],
-  "e82459004a28f1e9": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " sida"],
-        "other": [["count"], " sidor"]
       }
     ]
   ],
@@ -12742,15 +12764,26 @@
   "df5572b5037fcc00": "Den här länken har upphört",
   "b9c414af6d2a3ed0": "Ägaren har slutat dela den här tråden.",
   "f6edcb17e2af24fe": "Ditt namn",
+  "93a52d6802cd4bf1": "Öppna sida",
+  "fe96e791bf1a377b": ["Sidor (", ["count"], ")"],
   "f5506b73a24c8877": "Du",
   "9133aab202ae40be": ["Modell: ", ["model"]],
+  "87e600a6d04ec1a5": "Korta meddelandet eller ta bort ett valt element.",
   "d850daf1b6b2ef12": "Bifogade filer",
+  "67ab047e75c8821f": "Valda element",
+  "e92cb69522d6b911": "Ta bort valt element",
   "ef4769c41092fcfd": "Meddelande",
   "9d6809340878123a": "Filer att bifoga",
   "da213f610a6cea88": "Skicka",
   "cca4308fd3271348": "Gå med i en delad tråd",
   "5ff008032f77bf33": "Gå med",
   "92b6b5fc30a7669c": "The owner sees your name. On most links, the owner approves each message before the agent gets it.",
+  "e24d5438455db006": "Delad sida",
+  "8cfbda214ec1bd78": "Klicka på ett element",
+  "80dae8e75410cbdb": "Välj element",
+  "950eea5fcee22343": "Läs in sidan igen",
+  "dc5860bd629306f7": "Öppna sidan i en ny flik",
+  "4819d580326faf35": "Stäng sidan",
   "adbd941b0bcc0657": [["hours"], " h kvar"],
   "ef237bd6b17dbad7": [["minutes"], " min kvar"],
   "9c9580fffa6eb6c2": ["Bifoga upp till ", ["count"], " filer i ett meddelande."],

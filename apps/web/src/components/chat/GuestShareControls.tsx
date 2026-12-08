@@ -10,12 +10,13 @@ import {
   type GuestMessageId,
   type GuestShareTrust,
   guestShareGuestNames,
+  guestSharePages,
   guestShareTrust,
   type ScopedThreadRef,
   type ThreadGuestShare,
 } from "@t3tools/contracts";
 import { msg, T, useGT, plural, part } from "gt-react";
-import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, FileIcon, UserIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
@@ -39,6 +40,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { useAssetUrls } from "~/assets/assetUrls";
@@ -258,6 +260,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
     <div className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs">
       <UserIcon aria-hidden className="size-3.5" />
       <GuestShareStatus share={share} />
+      <GuestSharePagesList threadRef={threadRef} share={share} />
       <Button
         size="xs"
         variant="ghost-muted"
@@ -274,6 +277,64 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
         <T>Stop sharing</T>
       </Button>
     </div>
+  );
+}
+
+/** The workspace pages guests can open, each with a way to stop sharing it. */
+function GuestSharePagesList({
+  threadRef,
+  share,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly share: ThreadGuestShare;
+}) {
+  const gt = useGT();
+  const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  const setGuestSharePage = useOrchestrationCommand(threadEnvironment.setGuestSharePage, {
+    label: "stop sharing page with guests",
+  });
+  const pages = guestSharePages(share);
+  if (pages.length === 0) return null;
+  return (
+    <Popover>
+      <PopoverTrigger render={<Button size="xs" variant="ghost-muted" />}>
+        {gt`${plural(
+          { count: pages.length },
+          {
+            one: part`${{ count: pages.length }} page`,
+            other: part`${{ count: pages.length }} pages`,
+          },
+        )}`}
+      </PopoverTrigger>
+      <PopoverPopup align="end" className="w-72">
+        <PopoverTitle>
+          <T>Pages guests can open</T>
+        </PopoverTitle>
+        <ul className="mt-2 flex flex-col gap-1">
+          {pages.map((page) => (
+            <li key={page.path} className="flex min-w-0 items-center gap-2 text-xs">
+              <FileIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate font-mono">{page.path}</span>
+              {canOperate ? (
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Stop showing ${{ path: page.path }} to guests`}
+                  onClick={() =>
+                    void setGuestSharePage({
+                      environmentId: threadRef.environmentId,
+                      input: { threadId: threadRef.threadId, path: page.path, shared: false },
+                    })
+                  }
+                >
+                  <XIcon />
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </PopoverPopup>
+    </Popover>
   );
 }
 
