@@ -6013,6 +6013,26 @@
       }
     ]
   ],
+  "9e3045e60bdb5832": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Liens invités utilisés ", ["count"], " fois"],
+        "other": ["Liens invités utilisés ", ["count"], " fois"]
+      }
+    ]
+  ],
+  "0587273afb63b60f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tentative d’utiliser des liens invités ", ["count"], " fois"],
+        "other": ["Tentatives d’utiliser des liens invités ", ["count"], " fois"]
+      }
+    ]
+  ],
   "901b600a8745a9c2": [
     [
       "count",
@@ -10293,6 +10313,10 @@
   "b8f026420851a65e": "Rechercher dans le contenu des fils",
   "5f92fd5ae0997594": "Lire les transferts de fil",
   "51dba0dc3fafe4af": "Organiser un fil",
+  "c785c9d237a18da6": "Partager un fil",
+  "d1e1c056f4b8020d": "Créer un lien invité",
+  "4a7e76c5737d6e11": "Arrêter un lien invité",
+  "8d8f64e949be32f0": "Vérifier un lien invité",
   "aabc7679b1936396": "Mettre à jour les métadonnées d’un fil T3",
   "bfe15d7f26aa7012": "Lister les branches de l’espace de travail",
   "509b376752a0aaac": "Lister les onglets d’aperçu",

@@ -1366,6 +1366,29 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "thread-share": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Used guest links ${{ count }} time`,
+                other: part`Used guest links ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to use guest links ${{ count }} time`,
+                other: part`Tried to use guest links ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "queue-list": {
       const count = selected.length;
       label = done

@@ -20,11 +20,15 @@ import {
   NonNegativeInt,
   ProjectId,
   clampedPositiveInt,
+  GUEST_SHARE_MAX_GUESTS,
+  GuestShareTrust,
+  PositiveInt,
 } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import * as GuestShareService from "../../../guest/GuestShareService.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
@@ -221,6 +225,42 @@ const ThreadSearchTool = Tool.make("t3_thread_search", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
+const guestLink = Schema.Struct({
+  expiresAt: IsoDateTime,
+  trust: GuestShareTrust,
+  maxGuests: PositiveInt,
+});
+const ThreadShareTool = Tool.make("t3_thread_share", {
+  ...commandTool,
+  description:
+    "Share a thread through a browser guest link; no account needed. Omit `threadId` for this thread. create: a new 24-hour link that ends any earlier one; only create returns the URL. `trust`: approve (default; the user sends or dismisses guest messages) or full (guests drive the agent). `maxGuests`: 1-10, default 1. stop: end the link. status: the current link.",
+  parameters: Schema.Struct({
+    action: Schema.Literals(["create", "stop", "status"]),
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    threadId: Schema.optional(ThreadId),
+    trust: Schema.optional(GuestShareTrust),
+    maxGuests: Schema.optional(
+      PositiveInt.check(Schema.isLessThanOrEqualTo(GUEST_SHARE_MAX_GUESTS)),
+    ),
+  }),
+  success: Schema.Union([
+    Schema.Struct({ url: Schema.String, ...guestLink.fields }),
+    Schema.Struct({
+      share: Schema.NullOr(
+        Schema.Struct({
+          ...guestLink.fields,
+          guests: Schema.Array(Schema.String),
+          pendingMessages: NonNegativeInt,
+        }),
+      ),
+    }),
+    OrchestrationV2DispatchCommandResult,
+  ]),
+  dependencies: [...commandTool.dependencies, GuestShareService.GuestShareService],
+})
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true);
+
 const ScheduledTaskRunTool = Tool.make("run_scheduled_task_now", {
   ...commandTool,
   description:
@@ -264,5 +304,6 @@ export const ThreadToolkit = Toolkit.make(
   ThreadOrganizeTool,
   PendingRequestTool,
   QueueTool,
+  ThreadShareTool,
   SubmitOutputTool,
 );

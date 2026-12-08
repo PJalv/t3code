@@ -6333,6 +6333,30 @@
       }
     ]
   ],
+  "9e3045e60bdb5832": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Użyto linków dla gości ", ["count"], " raz"],
+        "few": ["Użyto linków dla gości ", ["count"], " razy"],
+        "many": ["Użyto linków dla gości ", ["count"], " razy"],
+        "other": ["Użyto linków dla gości ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "0587273afb63b60f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Próbowano użyć linków dla gości ", ["count"], " raz"],
+        "few": ["Próbowano użyć linków dla gości ", ["count"], " razy"],
+        "many": ["Próbowano użyć linków dla gości ", ["count"], " razy"],
+        "other": ["Próbowano użyć linków dla gości ", ["count"], " razy"]
+      }
+    ]
+  ],
   "901b600a8745a9c2": [
     [
       "count",
@@ -11011,6 +11035,10 @@
   "b8f026420851a65e": "Przeszukaj treść wątku",
   "5f92fd5ae0997594": "Przeczytaj transfery wątku",
   "51dba0dc3fafe4af": "Zorganizuj wątek",
+  "c785c9d237a18da6": "Udostępnij wątek",
+  "d1e1c056f4b8020d": "Utwórz link dla gości",
+  "4a7e76c5737d6e11": "Zatrzymaj link dla gości",
+  "8d8f64e949be32f0": "Sprawdź link dla gości",
   "aabc7679b1936396": "Zaktualizuj metadane wątku T3",
   "bfe15d7f26aa7012": "Wyświetl listę gałęzi obszaru roboczego",
   "509b376752a0aaac": "Wyświetl listę kart podglądu",

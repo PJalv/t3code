@@ -8,6 +8,9 @@ import {
   ChatImageAttachment,
   CommandId,
   EnvironmentId,
+  GuestShareCreateError,
+  GuestShareId,
+  type GuestShareCreateInput,
   NodeId,
   OrchestratorMcpThreadReadResult,
   ProviderDriverKind,
@@ -48,6 +51,7 @@ import * as ProjectService from "../../project/ProjectService.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as SecretRequests from "../../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../../peer/RemoteDelegation.ts";
+import * as GuestShareService from "../../guest/GuestShareService.ts";
 import * as ScheduledTaskService from "../../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as McpHttpServer from "../McpHttpServer.ts";
@@ -76,6 +80,7 @@ const decodeThreadReadResult = Schema.decodeUnknownEffect(OrchestratorMcpThreadR
 
 const layerThreadToolkit = McpHttpServer.layerThreadToolkit.pipe(
   Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
+  Layer.provide(Layer.mock(GuestShareService.GuestShareService)({})),
   Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
   Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
   Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
@@ -533,6 +538,118 @@ it.effect("a client caller targets any thread within its ceiling and cannot act 
   ),
 );
 
+it.effect(
+  "guest links: a full-access client creates and stops them, anyone may read status",
+  () => {
+    const share = {
+      id: GuestShareId.make("share-1"),
+      host: "guest.example.com",
+      createdAt: "2026-12-07T00:00:00.000Z",
+      expiresAt: "2026-12-08T00:00:00.000Z",
+      guestName: "Ada",
+      messages: [],
+      trust: "full" as const,
+      maxGuests: 3,
+      guests: ["Ada"],
+    };
+    const created: Array<GuestShareCreateInput> = [];
+    const dispatched: Array<string> = [];
+    return Effect.gen(function* () {
+      const server = yield* McpServer.McpServer;
+      const call = (args: Record<string, unknown>, access: "full-access" | "auto" | "read-only") =>
+        server
+          .callTool({
+            name: "t3_thread_share",
+            arguments: { threadId: "shared-thread", ...args },
+          })
+          .pipe(
+            Effect.provideService(McpInvocationContext.McpInvocationContext, clientScope(access)),
+            Effect.provideService(McpSchema.McpServerClient, client),
+          );
+
+      const link = yield* call({ action: "create", trust: "full", maxGuests: 3 }, "full-access");
+      expect(link.structuredContent).toEqual({
+        url: "https://guest.example.com/guest#credential",
+        expiresAt: share.expiresAt,
+        trust: "full",
+        maxGuests: 3,
+      });
+      expect(created).toEqual([{ threadId: "shared-thread", trust: "full", maxGuests: 3 }]);
+
+      const off = yield* call({ action: "create" }, "full-access");
+      expect(declaredFailure(off)).toMatchObject({
+        code: "invalid_request",
+        message: "Guest links are off. Turn them on in Settings > Labs.",
+      });
+
+      const narrower = yield* call({ action: "create" }, "auto");
+      expect(declaredFailure(narrower)).toMatchObject({ code: "capability_denied" });
+      const narrowerStop = yield* call({ action: "stop" }, "auto");
+      expect(declaredFailure(narrowerStop)).toMatchObject({ code: "capability_denied" });
+      expect(created).toHaveLength(2);
+
+      const status = yield* call({ action: "status" }, "read-only");
+      expect(status.structuredContent).toEqual({
+        share: {
+          expiresAt: share.expiresAt,
+          trust: "full",
+          maxGuests: 3,
+          guests: ["Ada"],
+          pendingMessages: 0,
+        },
+      });
+
+      const stopped = yield* call({ action: "stop" }, "full-access");
+      expect(stopped.structuredContent).toEqual({ sequence: 9 });
+      expect(dispatched).toEqual(["thread.guest-share.close"]);
+    }).pipe(
+      Effect.provide(
+        McpHttpServer.layerThreadToolkit.pipe(
+          Layer.provide(Layer.mock(ThreadSearch.ThreadSearch)({})),
+          Layer.provide(
+            Layer.mock(GuestShareService.GuestShareService)({
+              create: (input) => {
+                created.push(input);
+                return created.length === 1
+                  ? Effect.succeed({ url: "https://guest.example.com/guest#credential", share })
+                  : Effect.fail(new GuestShareCreateError({ reason: "disabled" }));
+              },
+            }),
+          ),
+          Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
+          Layer.provide(
+            Layer.mock(ProviderRegistry.ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+          ),
+          Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+          Layer.provide(NodeCrypto.layer),
+          Layer.provide(
+            Layer.mock(ThreadManagement.ThreadManagementService)({
+              getThreadShell: (id) =>
+                Effect.succeed(McpToolAccessTestkit.liveThreadShell(id, { runtimeMode: "auto" })),
+              getProjectThreadRecords: ({ threadId }) =>
+                Effect.succeed({
+                  ...McpToolAccessTestkit.idleThreadProjection(
+                    McpToolAccessTestkit.liveThreadShell(threadId),
+                  ),
+                  thread: {
+                    ...McpToolAccessTestkit.idleThreadProjection(
+                      McpToolAccessTestkit.liveThreadShell(threadId),
+                    ).thread,
+                    guestShare: share,
+                  },
+                } as never),
+              dispatch: (command) => {
+                dispatched.push(command.type);
+                return Effect.succeed({ sequence: 9, storedEvents: [] });
+              },
+            }),
+          ),
+        ),
+      ),
+    );
+  },
+);
+
 it.effect("a read-only client reads threads and is refused every write before it runs", () =>
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
@@ -705,6 +822,7 @@ it.effect("hides act-as-caller tools from a client caller", () =>
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
         Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
+        Layer.provide(Layer.mock(GuestShareService.GuestShareService)({})),
         Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
         Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
         Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),
@@ -760,6 +878,7 @@ it.effect("a caller cannot rewrite a scheduled task that runs above its own mode
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
         Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
+        Layer.provide(Layer.mock(GuestShareService.GuestShareService)({})),
         Layer.provide(
           Layer.mock(ScheduledTaskService.ScheduledTaskService)({
             list: () =>
@@ -867,6 +986,7 @@ it.effect.each(["t3_thread_interrupt", "t3_workflow_stop"])(
           Layer.provide(ServerSettings.layerTest()),
           Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
           Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
+          Layer.provide(Layer.mock(GuestShareService.GuestShareService)({})),
           Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
           Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
           Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
@@ -927,6 +1047,7 @@ it.effect(
           Layer.provide(ServerSettings.layerTest()),
           Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
           Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
+          Layer.provide(Layer.mock(GuestShareService.GuestShareService)({})),
           Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
           Layer.provide(Layer.mock(ProjectService.ProjectService)({})),
           Layer.provide(Layer.mock(SecretRequests.SecretRequests)({})),
@@ -1030,6 +1151,7 @@ it.effect("discovers workflow stop targets and requires orchestration capability
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(Layer.mock(ProviderRegistry.ProviderRegistry)({})),
         Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({})),
+        Layer.provide(Layer.mock(GuestShareService.GuestShareService)({})),
         Layer.provide(Layer.mock(ScheduledTaskService.ScheduledTaskService)({})),
         Layer.provide(Layer.mock(PeerForwarding.PeerForwarding)({})),
         Layer.provide(Layer.mock(PeerLinkRequests.PeerLinkRequests)({})),

@@ -1,5 +1,10 @@
 import {
   type CommandId,
+  guestShareGuestNames,
+  guestShareMaxGuests,
+  guestShareTrust,
+  pendingGuestMessageCount,
+  type ThreadGuestShare,
   type RuntimeRequestId,
   ThreadId,
   type OrchestrationV2ThreadProjection,
@@ -22,6 +27,7 @@ import {
 } from "../../threadAccess.ts";
 import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedTaskModes.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
+import * as GuestShareService from "../../../guest/GuestShareService.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
@@ -110,6 +116,12 @@ const required = <A>(value: A | undefined, name: string) =>
 const writesThread = <P extends { readonly threadId?: ThreadId | undefined }, A, E, R>(
   handle: (params: P) => Effect.Effect<A, E, R>,
 ) => McpToolAccess.writesThreads((params: P) => [params.threadId], handle);
+
+const guestLink = (share: ThreadGuestShare) => ({
+  expiresAt: share.expiresAt,
+  trust: guestShareTrust(share),
+  maxGuests: guestShareMaxGuests(share),
+});
 
 export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   run_scheduled_task_now: McpToolAccess.writesEnvironment((input) =>
@@ -455,5 +467,56 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const result = yield* threads.dispatch(command).pipe(Effect.mapError(dispatchFailure));
       return { sequence: result.sequence };
     }),
+  ),
+  t3_thread_share: McpToolAccess.either(
+    (input) => input.action === "status",
+    McpToolAccess.reads((input) =>
+      Effect.gen(function* () {
+        const { projection } = yield* readThread(input.threadId);
+        const share = projection.thread.guestShare ?? null;
+        return {
+          share:
+            share === null
+              ? null
+              : {
+                  ...guestLink(share),
+                  guests: guestShareGuestNames(share),
+                  pendingMessages: pendingGuestMessageCount(share),
+                },
+        };
+      }),
+    ),
+    // Handing out a link to a thread is handing out access to it, which needs the broadest caller.
+    McpToolAccess.writesEnvironment((input) =>
+      Effect.gen(function* () {
+        if (input.action === "stop") {
+          return yield* dispatch(input.threadId, (common) => ({
+            ...common,
+            type: "thread.guest-share.close",
+          }));
+        }
+        const { projection } = yield* readThread(input.threadId);
+        const guestShares = yield* GuestShareService.GuestShareService;
+        const created = yield* guestShares
+          .create({
+            threadId: projection.thread.id,
+            ...(input.trust === undefined ? {} : { trust: input.trust }),
+            ...(input.maxGuests === undefined ? {} : { maxGuests: input.maxGuests }),
+          })
+          .pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  code:
+                    error.reason === "read_failed" || error.reason === "changed"
+                      ? "orchestration_error"
+                      : "invalid_request",
+                  message: error.message,
+                }),
+            ),
+          );
+        return { url: created.url, ...guestLink(created.share) };
+      }),
+    ),
   ),
 });

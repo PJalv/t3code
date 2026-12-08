@@ -1533,6 +1533,26 @@
       }
     ]
   ],
+  "9e3045e60bdb5832": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Gastlinks ", ["count"], "-mal verwendet"],
+        "other": ["Gastlinks ", ["count"], "-mal verwendet"]
+      }
+    ]
+  ],
+  "0587273afb63b60f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, Gastlinks ", ["count"], "-mal zu verwenden"],
+        "other": ["Versucht, Gastlinks ", ["count"], "-mal zu verwenden"]
+      }
+    ]
+  ],
   "901b600a8745a9c2": [
     [
       "count",
@@ -5906,6 +5926,10 @@
   "b8f026420851a65e": "Thread-Inhalte durchsuchen",
   "5f92fd5ae0997594": "Thread-Übertragungen lesen",
   "51dba0dc3fafe4af": "Thread organisieren",
+  "c785c9d237a18da6": "Thread teilen",
+  "d1e1c056f4b8020d": "Gastlink erstellen",
+  "4a7e76c5737d6e11": "Gastlink beenden",
+  "8d8f64e949be32f0": "Gastlink prüfen",
   "aabc7679b1936396": "Metadaten des T3-Threads aktualisieren",
   "bfe15d7f26aa7012": "Branches des Arbeitsbereichs auflisten",
   "509b376752a0aaac": "Vorschau-Tabs auflisten",

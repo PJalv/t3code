@@ -16,6 +16,9 @@ expired work again when you turn it back on.
 3. Send the copied link. Each person joins with their name in their own browser. The link expires after 24 hours.
 4. With the default setting, guest messages appear at the end of the thread (**Request** in the sidebar). Choose **Send** to run as a normal turn (in the thread's current permission mode—review text and files first) or **Dismiss**.
 
+You can also ask an agent to share a thread, stop sharing it, or check who joined. It can create
+links only when it runs in full access or default mode, and it gets back the same link you would copy.
+
 Choose **Stop sharing** to end the link at once. Archiving or deleting the thread, or creating a new
 link, also ends it. Unlinking T3 Connect also ends the link when using T3 Connect. You can send or
 dismiss guest messages and stop sharing from the mobile app.

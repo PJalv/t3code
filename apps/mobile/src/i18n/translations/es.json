@@ -5990,6 +5990,26 @@
       }
     ]
   ],
+  "9e3045e60bdb5832": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Usó enlaces de invitado ", ["count"], " vez"],
+        "other": ["Usó enlaces de invitado ", ["count"], " veces"]
+      }
+    ]
+  ],
+  "0587273afb63b60f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Intentó usar enlaces de invitado ", ["count"], " vez"],
+        "other": ["Intentó usar enlaces de invitado ", ["count"], " veces"]
+      }
+    ]
+  ],
   "901b600a8745a9c2": [
     [
       "count",
@@ -10246,6 +10266,10 @@
   "b8f026420851a65e": "Buscar en el contenido de los hilos",
   "5f92fd5ae0997594": "Leer las transferencias de hilos",
   "51dba0dc3fafe4af": "Organizar un hilo",
+  "c785c9d237a18da6": "Compartir un hilo",
+  "d1e1c056f4b8020d": "Crear un enlace de invitado",
+  "4a7e76c5737d6e11": "Detener un enlace de invitado",
+  "8d8f64e949be32f0": "Consultar un enlace de invitado",
   "aabc7679b1936396": "Actualizar los metadatos del hilo de T3",
   "bfe15d7f26aa7012": "Listar ramas del espacio de trabajo",
   "509b376752a0aaac": "Listar pestañas de vista previa",

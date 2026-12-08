@@ -30,6 +30,7 @@ export type T3McpToolSummaryAction =
   | "thread-search"
   | "thread-transfers"
   | "thread-organize"
+  | "thread-share"
   | "thread-update"
   | "queue-list"
   | "queue-read"
@@ -412,6 +413,10 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   t3_thread_search: tool(["Search", "Searching", "Searched", "thread content"], "thread-search"),
   t3_thread_transfers: tool(["Read", "Reading", "Read", "thread transfers"], "thread-transfers"),
   t3_thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
+  t3_thread_share: tool(["Share", "Sharing", "Shared", "a thread"], "thread-share"),
+  t3_thread_share_create: tool(["Create", "Creating", "Created", "a guest link"], "thread-share"),
+  t3_thread_share_stop: tool(["Stop", "Stopping", "Stopped", "a guest link"], "thread-share"),
+  t3_thread_share_status: tool(["Check", "Checking", "Checked", "a guest link"], "thread-share"),
   t3_thread_update: tool(["Update", "Updating", "Updated", "T3 thread metadata"], "thread-update"),
   t3_worktree_list: tool(["List", "Listing", "Listed", "workspace branches"], "worktree-list"),
   t3_preview_list: tool(["List", "Listing", "Listed", "preview tabs"], "browser", "browser"),
@@ -542,6 +547,7 @@ const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefin
   preview_act: (action) => `preview_${action}`,
   t3_queue: (action) => `t3_queue_${action}`,
   t3_pending_request: (action) => `t3_pending_request_${action}`,
+  t3_thread_share: (action) => `t3_thread_share_${action}`,
   t3_thread_transfer: (action) =>
     ({ fork: "t3_thread_fork", merge_back: "t3_thread_merge_back", status: "t3_thread_transfers" })[
       action
